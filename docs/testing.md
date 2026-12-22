@@ -44,3 +44,7 @@ hostname, code and policy keys, missing assets, and blocked source deletion.
 Chat migration tests cover personal-only sessions, role and sequence parity,
 assistant-only citations, own or sample evidence, forged foreign workspaces,
 chat cascades and fragment deletion restriction.
+
+Schema gate tests cover readiness failures (missing seed, stale version, missing
+extension), a full downgrade and upgrade without drift, foreign key target and
+type parity, and runtime role grants without DDL.

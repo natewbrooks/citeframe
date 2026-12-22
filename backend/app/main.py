@@ -1,9 +1,10 @@
-"""Process liveness and initial database connectivity readiness."""
+"""Process liveness and database schema readiness."""
 
 import psycopg
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from app.readiness import schema_is_ready
 from app.settings import Settings, load_settings
 
 
@@ -24,8 +25,10 @@ def create_app(settings: Settings) -> FastAPI:
                 settings.database_url.get_secret_value(),
                 connect_timeout=settings.database_connect_timeout_seconds,
             ) as connection:
-                connection.execute("SELECT 1")
+                ready = schema_is_ready(connection)
         except psycopg.Error:
+            ready = False
+        if not ready:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ready"})
 

@@ -1,7 +1,7 @@
 # Database
 
 PostgreSQL separates identity, evidence, facts and chat. The first four migrations implement identity, workspaces, documents, source
-fragments, canonical facts and chat provenance. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
+fragments, canonical facts and chat provenance. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies. PostgreSQL 16 and pgvector 1.0.0 are pinned in `docker-compose.yml` and asserted by integration tests.
 
 | Entities | Responsibility and relationships |
 | --- | --- |
@@ -35,3 +35,8 @@ After `make dev`, run `make migrate`. Run `make test-integration` for direct SQL
 constraint, seed, metadata and initial downgrade/upgrade tests in disposable
 PostgreSQL. Downgrades are destructive and intended for controlled recovery or
 disposable testing; automatic production rollback is not configured.
+
+Readiness requires the vector extension, the schema at the Alembic head and
+exactly one curated workspace. Run `backend/runtime_role.sql` as the migration
+owner to grant the `citeframe_runtime` role data access without DDL or
+migration-version writes. Run `make migrate` before readiness is expected.
