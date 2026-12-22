@@ -20,18 +20,24 @@ from app.workflow import OperationBusy, workspace_operation
 router = APIRouter(prefix="/api/v1")
 
 
+def app_engine(app) -> Engine:
+    if not hasattr(app.state, "engine"):
+        app.state.engine = create_database_engine(app.state.settings)
+    return app.state.engine
+
+
+def app_store(app) -> ObjectStore:
+    if not hasattr(app.state, "store"):
+        app.state.store = build_object_store(app.state.settings)
+    return app.state.store
+
+
 def get_engine(request: Request) -> Engine:
-    state = request.app.state
-    if not hasattr(state, "engine"):
-        state.engine = create_database_engine(state.settings)
-    return state.engine
+    return app_engine(request.app)
 
 
 def get_store(request: Request) -> ObjectStore:
-    state = request.app.state
-    if not hasattr(state, "store"):
-        state.store = build_object_store(state.settings)
-    return state.store
+    return app_store(request.app)
 
 
 async def curated_reader(request: Request) -> bool:
