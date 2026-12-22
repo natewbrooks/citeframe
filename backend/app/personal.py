@@ -9,6 +9,11 @@ from sqlalchemy import Engine
 from app.documents import dto, fragment_page, get_engine, get_store, send_original
 from app.errors import ApiError
 from app.models import Document, SourceFragment
+from app.policies.deployment_policy import (
+    count_documents,
+    remaining_today,
+    seconds_until_reset,
+)
 from app.queries import evidence_body
 from app.sessions import Visitor, require_enabled, require_visitor
 from app.storage import ObjectStore
@@ -37,6 +42,30 @@ def visible_document(engine: Engine, visitor: Visitor, document_id: UUID):
     if doc.expired or doc.status == "deleting":
         raise ApiError(404, "not_found", "Document not found")
     return doc
+
+
+@router.get("/quota")
+def get_quota(
+    request: Request,
+    visitor: Visitor = Depends(require_visitor),
+    engine: Engine = Depends(get_engine),
+) -> dict:
+    settings = request.app.state.settings
+    with engine.connect() as connection:
+        used = count_documents(connection, visitor.workspace_id)
+        uploads, ai_jobs = (
+            remaining_today(connection, settings, visitor.user_id, kind)
+            for kind in ("upload", "ai")
+        )
+    capped = uploads is not None or ai_jobs is not None
+    return {
+        "used": used,
+        "limit": settings.max_documents_per_user,
+        "daily_uploads_remaining": uploads,
+        "daily_ai_jobs_remaining": ai_jobs,
+        "resets_in_seconds": seconds_until_reset() if capped else None,
+        "live_ai_enabled": settings.live_ai_enabled,
+    }
 
 
 @router.get("/documents/{document_id}")

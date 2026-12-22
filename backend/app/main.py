@@ -11,6 +11,7 @@ from app.documents import router as documents_router
 from app.errors import install_error_handlers
 from app.indexing import router as indexing_router
 from app.personal import router as personal_router
+from app.policies.deployment_policy import effective_limits
 from app.queries import effective_as_of
 from app.queries import router as queries_router
 from app.ratelimit import RateLimiter
@@ -73,10 +74,7 @@ def create_app(settings: Settings) -> FastAPI:
             "admin_api_enabled": settings.admin_enabled,
             "current_consent_version": settings.current_consent_version,
             "consent_notice": settings.consent_notice,
-            "max_upload_bytes": settings.max_upload_bytes,
-            "max_pdf_pages": settings.max_pdf_pages,
-            "document_retention_hours": settings.document_retention_hours,
-            "max_documents_per_user": settings.max_documents_per_user,
+            **effective_limits(settings),
         }
 
     return application
