@@ -12,6 +12,7 @@ from app.constants import (
     INVENTORY_HEADERS,
     INVENTORY_SHEET,
     KEY_PATTERNS,
+    NETWORK_ATTRIBUTES,
     TEXT_LIMITS,
 )
 from app.parsers import (
@@ -20,6 +21,7 @@ from app.parsers import (
     Package,
     ParseError,
     limits_from,
+    parse_xml,
     read_sheet,
     run_child,
 )
@@ -122,8 +124,44 @@ def parse_inventory(data: bytes, limits: dict[str, int]) -> Curated:
     return Curated(records, fragments)
 
 
+def parse_network(data: bytes, limits: dict[str, int]) -> Curated:
+    """`<network>` of `<asset hostname segment externally_accessible/>` elements."""
+    if len(data) > limits["max_decompressed_bytes"]:
+        raise ParseError("too_large", "File is larger than allowed")
+    root = parse_xml(data, limits)
+    if root.tag != "network" or root.attrib or (root.text or "").strip():
+        raise ParseError("invalid_schema", "Root element must be network")
+    records, fragments, locators = [], [], []
+    for number, node in enumerate(root, 1):
+        locator = f"/network/asset[{number}]"
+        if (
+            node.tag != "asset"
+            or len(node)
+            or (node.text or "").strip()
+            or set(node.attrib) != set(NETWORK_ATTRIBUTES)
+        ):
+            raise invalid(locator, "element")
+        flag = node.get("externally_accessible").strip()
+        if flag not in ("true", "false"):
+            raise invalid(locator, "externally_accessible")
+        record = {
+            "hostname": normalize_key(node.get("hostname"), "hostname", locator),
+            "segment": clean_field(node.get("segment"), "segment", locator),
+            "externally_accessible": flag == "true",
+        }
+        records.append(record)
+        locators.append(locator)
+        content = f"{record['hostname']} | {record['segment']} | {flag}"
+        fragments.append(Fragment("network_row", locator, content))
+    unique(records, "hostname", locators)
+    if not records:
+        raise ParseError("empty", "File has no records")
+    return Curated(records, fragments)
+
+
 PARSERS: dict[str, Callable[[bytes, dict[str, int]], Curated]] = {
     "inventory_xlsx": parse_inventory,
+    "network_xml": parse_network,
 }
 
 

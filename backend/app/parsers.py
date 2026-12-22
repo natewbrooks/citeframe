@@ -230,11 +230,15 @@ class Package:
 
 
 def read_xml(package: Package, name: str, limits: dict[str, int]):
-    """Parse one part without DTDs or entities, bounded by depth and node count."""
+    return parse_xml(package.read(name), limits)
+
+
+def parse_xml(raw: bytes, limits: dict[str, int]):
+    """Parse without DTDs or entities, bounded by depth and node count."""
     root, depth, nodes = None, 0, 0
     try:
         for event, element in ElementTree.iterparse(
-            io.BytesIO(package.read(name)),
+            io.BytesIO(raw),
             events=("start", "end"),
             forbid_dtd=True,
         ):

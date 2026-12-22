@@ -18,9 +18,10 @@ KEY_PATTERNS = MappingProxyType(
         "finding_code": re.compile(r"[A-Z0-9][A-Z0-9.-]{0,99}"),
     }
 )
-TEXT_LIMITS = MappingProxyType({"owner": 200, "os": 200})
+TEXT_LIMITS = MappingProxyType({"owner": 200, "os": 200, "segment": 100})
 INVENTORY_SHEET = "Assets"
 INVENTORY_HEADERS = ("hostname", "environment", "owner", "os")
+NETWORK_ATTRIBUTES = ("hostname", "segment", "externally_accessible")
 
 GENERAL_KINDS = ("pdf", "word", "spreadsheet", "text")
 # Server-assigned media type per document kind. Client values are never stored.
