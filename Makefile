@@ -21,6 +21,12 @@ test-integration: test-db
 
 check:
 	python scripts/check_private_artifacts.py
+	uv run --no-project --with-requirements requirements-fixtures.txt python -m unittest discover -s tests
+	uv run --project backend --frozen ruff check --isolated --select E4,E7,E9,F,I backend/app backend/tests backend/alembic
+	uv run --project backend --frozen ruff format --isolated --check backend/app backend/tests backend/alembic
 	uv run --project backend --frozen pytest backend/tests -m unit
 	npm --prefix frontend ci
+	npm --prefix frontend run typecheck
+	npm --prefix frontend run test:unit
+	npm --prefix frontend run test:integration
 	npm --prefix frontend run build
