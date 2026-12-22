@@ -50,6 +50,40 @@ def normalize_vector(values) -> list[float]:
     return [v / norm for v in values]
 
 
+def gemini_post(
+    url: str,
+    api_key: str,
+    body: dict,
+    timeout: float,
+    max_retries: int,
+    error_class: type[Exception],
+) -> dict:
+    """POST JSON with bounded retries on timeouts and 5xx. A 429 stops at once.
+
+    Raises `error_class` with `timeout`, `rate_limited` or `unavailable`.
+    """
+    request = urllib.request.Request(
+        url,
+        json.dumps(body).encode(),
+        {"Content-Type": "application/json", "x-goog-api-key": api_key},
+    )
+    error = error_class("unavailable")
+    for _ in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as reply:
+                return json.loads(reply.read())
+        except urllib.error.HTTPError as failure:
+            if failure.code == 429:
+                raise error_class("rate_limited") from None
+            if failure.code < 500:
+                raise error_class("unavailable") from None
+        except (OSError, ValueError) as failure:
+            reason = getattr(failure, "reason", failure)
+            if isinstance(reason, TimeoutError):
+                error = error_class("timeout")
+    raise error
+
+
 class GeminiEmbeddings:
     """`batchEmbedContents` with explicit task types and 768 output dimensions."""
 
@@ -98,27 +132,14 @@ class GeminiEmbeddings:
         ]
 
     def _post(self, body: dict) -> dict:
-        """Bounded retries on timeouts and 5xx. A 429 stops at once."""
-        request = urllib.request.Request(
+        return gemini_post(
             f"{self.base_url}/models/{self.model}:batchEmbedContents",
-            json.dumps(body).encode(),
-            {"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+            self.api_key,
+            body,
+            self.timeout,
+            self.max_retries,
+            EmbeddingError,
         )
-        error = EmbeddingError("unavailable")
-        for _ in range(self.max_retries + 1):
-            try:
-                with urllib.request.urlopen(request, timeout=self.timeout) as reply:
-                    return json.loads(reply.read())
-            except urllib.error.HTTPError as failure:
-                if failure.code == 429:
-                    raise EmbeddingError("rate_limited") from None
-                if failure.code < 500:
-                    raise EmbeddingError("unavailable") from None
-            except (OSError, ValueError) as failure:
-                reason = getattr(failure, "reason", failure)
-                if isinstance(reason, TimeoutError):
-                    error = EmbeddingError("timeout")
-        raise error
 
 
 def build_embedding_provider(settings: Settings) -> EmbeddingProvider | None:

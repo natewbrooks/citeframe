@@ -14,6 +14,23 @@ RETRIEVAL_TOP_K = 8
 RETRIEVAL_MIN_SIMILARITY = 0.5
 CHARS_PER_TOKEN = 3
 
+# A message equal to one of these (case, punctuation and spacing ignored) summarizes.
+SUMMARIZE_PHRASES = (
+    "summarize",
+    "summarize this file",
+    "summarize this document",
+    "summarize these files",
+    "summarize the selected files",
+    "summarize the files",
+    "give me a summary",
+    "give me an overview",
+    "overview",
+)
+NO_EVIDENCE_TEXT = (
+    "I could not find relevant passages in the selected files. "
+    "Try Summarize or include more files."
+)
+
 # Distinct advisory lock key namespaces (int4).
 WORKSPACE_LOCK_NAMESPACE = 1
 PERMIT_LOCK_NAMESPACE = 2
