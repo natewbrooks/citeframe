@@ -1,6 +1,7 @@
 """Request ID, body bound, no-store headers, text checks and admin guard."""
 
 import logging
+import re
 import secrets
 import uuid
 from typing import Any
@@ -13,6 +14,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.errors import ApiError, error_response
 
 logger = logging.getLogger("app")
+
+_UNSAFE_CHARS = re.compile("[\x00\ud800-\udfff]")
+
+
+def clean_text(value: str) -> str:
+    """Drop U+0000 and replace unpaired surrogates, which PostgreSQL rejects."""
+    return _UNSAFE_CHARS.sub(lambda m: "" if m.group() == "\x00" else "\ufffd", value)
 
 
 class SecurityMiddleware:
