@@ -1,0 +1,32 @@
+:root {
+  --bg: #f8fafc; --panel: #fff; --line: #e2e8f0; --text: #0f172a; --muted: #475569;
+  --accent: #0f766e; --danger: #b91c1c; --space: 1rem;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--text);
+}
+body { margin: 0; background: var(--bg); }
+a { color: var(--accent); }
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.banner { background: #0f172a; color: #f8fafc; padding: 0.5rem var(--space); display: flex; gap: var(--space); align-items: center; }
+.banner p { margin: 0; flex: 1; }
+.banner a { color: #5eead4; }
+.banner .clamp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner-toggle, .menu-toggle { display: none; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem var(--space); background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 600; text-decoration: none; color: var(--text); }
+.body { flex: 1; display: flex; }
+nav { display: flex; flex-direction: column; gap: 0.25rem; width: 12rem; padding: var(--space); background: var(--panel); border-right: 1px solid var(--line); }
+nav a { padding: 0.5rem 0.75rem; border-radius: 6px; color: var(--text); text-decoration: none; }
+nav a[aria-current='page'] { background: #ccfbf1; color: #134e4a; font-weight: 600; }
+main { flex: 1; padding: var(--space) 1.5rem; max-width: 60rem; }
+footer { padding: var(--space); border-top: 1px solid var(--line); background: var(--panel); }
+.state { padding: 1.5rem; border: 1px dashed var(--line); border-radius: 8px; background: var(--panel); }
+.state-error { border-color: var(--danger); color: var(--danger); }
+.skeleton { height: 4rem; border-radius: 8px; background: var(--line); color: transparent; }
+.evidence { margin: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.evidence blockquote { margin: 0.5rem 0 0; color: var(--muted); }
+@media (max-width: 640px) {
+  .banner-toggle, .menu-toggle { display: inline-block; }
+  .body { flex-direction: column; }
+  nav { display: none; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  nav.open { display: flex; }
+}
