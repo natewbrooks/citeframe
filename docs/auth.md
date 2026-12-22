@@ -41,3 +41,25 @@ retry, index, delete, quota and chat routes are not mounted yet.
 
 Tests: `backend/tests/unit/test_session_guards.py`, `integration/test_sessions.py` and
 `integration/test_personal_isolation.py`.
+
+## Deployment policy
+
+`backend/app/policies/deployment_policy.py` is the only place limits are applied, at
+admission before any storage PUT or model call. Parsers, storage and retrieval do not
+know the mode. Callers take `reserve_operation_permit` (a permit when
+`MAX_CONCURRENT_OPERATIONS` is set, then the workspace lock) and pass its transaction.
+
+- `admit_upload` charges the upload attempt, returns an existing duplicate's ID, or
+  enforces `MAX_DOCUMENTS_PER_USER` by counting every retained row (reserved, failed,
+  deleting and expired included). A full workspace is a 409 before any reservation.
+- `reserve_usage` counts one `upload` or `ai` attempt per UTC day against the global then
+  the visitor cap, with row locks in that order. A refused attempt is not charged, and
+  nothing is refunded. A disabled cap writes no counter row. The 429 carries
+  `Retry-After` until midnight UTC.
+- `calculate_expiration` returns the new file's deadline, or None without retention.
+- `GET /capabilities` publishes `effective_limits`. `GET /personal/quota` returns
+  `used`, `limit`, remaining daily attempts and seconds to reset (null when disabled).
+
+The schema has no count or size constraint, so the same migrations serve both modes.
+The personal upload, index and chat services call these functions when DI-S04 and DI-S06
+mount them. Tests: `integration/test_deployment_policy.py`.

@@ -256,7 +256,7 @@ def test_paid_and_mutating_personal_routes_are_not_mounted(env):
         ("get", f"{base}/chat/sessions"),
         ("post", f"{base}/chat/sessions"),
         ("post", f"{base}/chat/sessions/{document}/messages"),
-        ("get", f"{base}/quota"),
+        ("post", f"{base}/quota"),
     ]
     for method, path in attempts:
         assert getattr(client, method)(path).status_code in (404, 405)
