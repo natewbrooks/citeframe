@@ -262,6 +262,20 @@ def get_overview(
     }
 
 
+def evidence_body(row) -> dict:
+    return {
+        "id": str(row.id),
+        "kind": row.kind,
+        "locator": row.locator,
+        "content": row.content,
+        "document": {
+            "id": str(row.document_id),
+            "filename": row.filename,
+            "document_kind": row.document_kind,
+        },
+    }
+
+
 @router.get("/evidence/{fragment_id}")
 def get_evidence(fragment_id: UUID, engine: Engine = Depends(get_engine)) -> dict:
     """A ready curated fragment with its document, else 404."""
@@ -278,14 +292,4 @@ def get_evidence(fragment_id: UUID, engine: Engine = Depends(get_engine)) -> dic
         row = connection.execute(query).first()
     if not row:
         raise ApiError(404, "not_found", "Evidence not found")
-    return {
-        "id": str(row.id),
-        "kind": row.kind,
-        "locator": row.locator,
-        "content": row.content,
-        "document": {
-            "id": str(row.document_id),
-            "filename": row.filename,
-            "document_kind": row.document_kind,
-        },
-    }
+    return evidence_body(row)

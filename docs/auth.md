@@ -26,4 +26,18 @@ workspace. Code: `backend/app/sessions.py`, `region.py`, `ratelimit.py`.
   No lookup service is called. Samples stay readable. A VPN can bypass the block, and
   registry data can misplace some addresses. Refresh by replacing the file.
 
-Tests: `backend/tests/unit/test_session_guards.py` and `integration/test_sessions.py`.
+## Workspace isolation
+
+`backend/app/personal.py` mounts only read routes: `GET /personal/documents/{id}`,
+`/fragments`, `/download` and `GET /personal/evidence/{fragment_id}`. The workspace
+comes from the cookie session (`Visitor.workspace_id`) and every query filters on it, so
+a foreign, unknown or forged ID is a 404 and no client-supplied workspace is read.
+Anonymous requests get 401. Expired or deleting files show only `{id, status,
+can_delete}` and their fragments, download and evidence return 404. Responses are
+`no-store`. `generation.resolve_documents` is the one function that turns submitted file
+IDs into an allowed list (ready samples plus the visitor's eligible files, empty means
+all, anything else 404), and retrieval and answers take workspace IDs from it. Upload,
+retry, index, delete, quota and chat routes are not mounted yet.
+
+Tests: `backend/tests/unit/test_session_guards.py`, `integration/test_sessions.py` and
+`integration/test_personal_isolation.py`.
