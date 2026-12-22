@@ -1,5 +1,6 @@
 """Small valid inputs for each curated kind."""
 
+import hashlib
 import io
 import json
 
@@ -43,3 +44,39 @@ def findings(*pairs):
 
 
 POLICY = b"rules:\n  critical: 7\n  high: 14\n"
+
+
+def write_fixtures(directory):
+    """Write a small manifest, expected counts and four canonical files."""
+    files = {
+        "findings.json": ("findings_json", findings(("WEB-01", "F-1"))),
+        "inventory.xlsx": ("inventory_xlsx", inventory("WEB-01")),
+        "network.xml": ("network_xml", network("WEB-01")),
+        "patch-policy.yaml": ("policy_yaml", POLICY),
+        "expected.json": (
+            None,
+            json.dumps(
+                {
+                    "counts": {
+                        "assets": 1,
+                        "network_observations": 1,
+                        "findings": 1,
+                        "policy_rules": 2,
+                    }
+                }
+            ).encode(),
+        ),
+    }
+    directory.mkdir(exist_ok=True)
+    entries = []
+    for name, (kind, data) in files.items():
+        (directory / name).write_bytes(data)
+        entries.append(
+            {
+                "path": name,
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "document_kind": kind,
+            }
+        )
+    (directory / "manifest.json").write_text(json.dumps({"files": entries}))
+    return entries

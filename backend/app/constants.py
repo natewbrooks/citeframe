@@ -2,6 +2,7 @@
 
 import datetime
 import re
+from pathlib import Path
 from types import MappingProxyType
 
 VECTOR_DIMENSIONS = 768
@@ -130,6 +131,7 @@ DEFAULTS = MappingProxyType(
         "export_max_rows": 1_000,
         "storage_backend": "local",
         "local_storage_path": "/app/originals",
+        "fixtures_path": str(Path(__file__).parents[2] / "fixtures"),
         "storage_timeout_seconds": 15,
         "storage_max_retries": 1,
         "s3_endpoint": None,

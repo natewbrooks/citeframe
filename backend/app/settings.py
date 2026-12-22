@@ -81,6 +81,7 @@ class Settings(BaseModel):
     export_max_rows: Positive
     storage_backend: Literal["local", "s3"]
     local_storage_path: str
+    fixtures_path: str
     storage_timeout_seconds: Positive
     storage_max_retries: Nonnegative
     s3_endpoint: str | None

@@ -1,7 +1,8 @@
 # API
 
 Routes live under `/api/v1`. `GET /health/live` needs no database. `GET /health/ready`
-returns 503 until the schema is ready. `GET /capabilities` exposes an allowlist of
+returns 503 until the schema is ready (and, when `DEMO_FIXTURES_ENABLED`, until the
+seeded fixtures verify, see the [runbook](runbook.md)). `GET /capabilities` exposes an allowlist of
 mode, feature flags and effective limits, never secrets.
 
 Errors use `{"error": {"code", "message", "request_id", "details"?}}`. Every response
