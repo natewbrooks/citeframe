@@ -1,0 +1,74 @@
+"""Response models for the routes the frontend consumes. Others return plain JSON."""
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    request_id: str | None
+    details: list[dict[str, str]] | None = None
+
+
+class ErrorBody(BaseModel):
+    error: ErrorDetail
+
+
+class Capabilities(BaseModel):
+    deployment_mode: Literal["self_hosted", "demo"]
+    is_demo: bool
+    visitor_workspaces_enabled: bool
+    live_ai_enabled: bool
+    effective_as_of: str
+    public_curated_enabled: bool
+    admin_api_enabled: bool
+    current_consent_version: str | None
+    consent_notice: str | None
+    max_upload_bytes: int | None
+    max_pdf_pages: int | None
+    max_documents_per_user: int | None
+    document_retention_hours: int | None
+    daily_uploads_per_user: int | None
+    daily_ai_jobs_per_user: int | None
+    daily_uploads_global: int | None
+    daily_ai_jobs_global: int | None
+    max_chat_sessions: int | None
+    max_turns_per_session: int | None
+
+
+class SessionBody(BaseModel):
+    authenticated: bool
+    expires_at: str | None
+    csrf_token: str | None
+
+
+class Quota(BaseModel):
+    used: int
+    limit: int | None
+    daily_uploads_remaining: int | None
+    daily_ai_jobs_remaining: int | None
+    resets_in_seconds: int | None
+    live_ai_enabled: bool
+
+
+class OwnedDocument(BaseModel):
+    """Expired or deleting files carry only `id`, `status` and `can_delete`."""
+
+    id: str
+    status: str
+    can_delete: bool
+    filename: str | None = None
+    document_kind: str | None = None
+    media_type: str | None = None
+    size_bytes: int | None = None
+    created_at: str | None = None
+    expires_at: str | None = None
+    index_status: str | None = None
+    consent_current: bool | None = None
+
+
+class OwnedDocumentList(BaseModel):
+    items: list[OwnedDocument]
+    total: int

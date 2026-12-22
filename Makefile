@@ -1,4 +1,4 @@
-.PHONY: dev stop test-db test-unit test-integration migrate check
+.PHONY: dev stop test-db test-unit test-integration migrate check api-contract api-check
 
 dev:
 	docker compose up --build -d --wait database backend frontend
@@ -19,6 +19,14 @@ test-unit:
 test-integration: test-db
 	docker compose --profile test run --build --rm backend-integration
 
+api-contract:
+	cd backend && uv run --frozen python -m app.contract
+	npm --prefix frontend run api:types
+
+api-check:
+	cd backend && uv run --frozen python -m app.contract --check
+	npm --prefix frontend run api:check
+
 check:
 	python scripts/check_private_artifacts.py
 	uv run --no-project --with-requirements requirements-fixtures.txt python -m unittest discover -s tests
@@ -26,6 +34,7 @@ check:
 	uv run --project backend --frozen ruff format --isolated --check backend/app backend/tests backend/alembic
 	uv run --project backend --frozen pytest backend/tests -m unit
 	npm --prefix frontend ci
+	$(MAKE) api-check
 	npm --prefix frontend run typecheck
 	npm --prefix frontend run test:unit
 	npm --prefix frontend run test:integration

@@ -22,10 +22,13 @@ from app.queries import effective_as_of
 from app.queries import router as queries_router
 from app.ratelimit import RateLimiter
 from app.readiness import schema_is_ready
+from app.schemas import Capabilities, ErrorBody
 from app.security import SecurityMiddleware, reject_unsafe_text
 from app.seed import verify_fixtures
 from app.sessions import router as sessions_router
 from app.settings import Settings, load_settings
+
+ERROR_RESPONSES = {"default": {"model": ErrorBody}}
 
 
 @asynccontextmanager
@@ -61,13 +64,16 @@ def create_app(settings: Settings) -> FastAPI:
         settings.per_client_hourly_ai_jobs, RATE_LIMIT_WINDOW_SECONDS
     )
     install_error_handlers(application)
-    application.include_router(documents_router)
-    application.include_router(queries_router)
-    application.include_router(demo_router)
-    application.include_router(indexing_router)
-    application.include_router(sessions_router)
-    application.include_router(personal_router)
-    application.include_router(chat_router)
+    for router in (
+        documents_router,
+        queries_router,
+        demo_router,
+        indexing_router,
+        sessions_router,
+        personal_router,
+        chat_router,
+    ):
+        application.include_router(router, responses=ERROR_RESPONSES)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:
@@ -91,7 +97,7 @@ def create_app(settings: Settings) -> FastAPI:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ready"})
 
-    @application.get("/api/v1/capabilities")
+    @application.get("/api/v1/capabilities", response_model=Capabilities)
     def get_capabilities() -> dict[str, object]:
         return {
             "deployment_mode": settings.app_mode,
