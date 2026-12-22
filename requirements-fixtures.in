@@ -1,0 +1,5 @@
+# Offline fixture generation and validation tooling, not application dependencies.
+reportlab==4.4.9
+openpyxl==3.1.5
+pypdf==6.5.0
+PyYAML==6.0.3

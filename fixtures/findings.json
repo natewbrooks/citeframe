@@ -1,0 +1,42 @@
+[
+  {
+    "finding_code": "F-001",
+    "hostname": "WEB-01",
+    "title": "Critical web package update",
+    "severity": "critical",
+    "discovered_on": "2026-12-05",
+    "status": "open"
+  },
+  {
+    "finding_code": "F-002",
+    "hostname": "DB-01",
+    "title": "Critical database package update",
+    "severity": "critical",
+    "discovered_on": "2026-12-18",
+    "status": "open"
+  },
+  {
+    "finding_code": "F-003",
+    "hostname": "API-01",
+    "title": "High priority API package update",
+    "severity": "high",
+    "discovered_on": "2026-12-01",
+    "status": "open"
+  },
+  {
+    "finding_code": "F-004",
+    "hostname": "DEV-01",
+    "title": "Development package update",
+    "severity": "medium",
+    "discovered_on": "2026-12-15",
+    "status": "open"
+  },
+  {
+    "finding_code": "F-005",
+    "hostname": "WEB-01",
+    "title": "Resolved low priority package update",
+    "severity": "low",
+    "discovered_on": "2026-11-01",
+    "status": "resolved"
+  }
+]

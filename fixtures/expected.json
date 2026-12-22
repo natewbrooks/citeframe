@@ -1,0 +1,27 @@
+{
+  "as_of": "2026-12-22",
+  "counts": {
+    "assets": 4,
+    "network_observations": 4,
+    "findings": 5,
+    "policy_rules": 4,
+    "open_findings": 4,
+    "open_critical_production": 2,
+    "open_overdue": 2,
+    "critical_production_overdue": 1
+  },
+  "deadlines": {
+    "F-001": "2026-12-12",
+    "F-002": "2026-12-25",
+    "F-003": "2026-12-15",
+    "F-004": "2027-01-14",
+    "F-005": "2027-01-30"
+  },
+  "days_overdue": {
+    "F-001": 10,
+    "F-002": 0,
+    "F-003": 7,
+    "F-004": 0,
+    "F-005": null
+  }
+}
