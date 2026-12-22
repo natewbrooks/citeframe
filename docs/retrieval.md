@@ -22,3 +22,16 @@ the current profile.
 the capability is off, never faked. Tests use `FakeEmbeddingProvider` and a local HTTP
 server. The opt-in live smoke is `GEMINI_API_KEY=... EMBEDDING_MODEL=... uv run --project
 backend --frozen pytest backend/tests/live`, never run in CI.
+
+## Indexing
+
+`index_document` (`backend/app/indexing.py`) embeds one ready, stored file of a general
+kind (and, if personal, unexpired with the current consent version). Under the workspace
+lock it verifies the original, then in one transaction sets `indexing` and clears the
+profile and old vectors. Embedding runs outside any transaction in `EMBEDDING_BATCH_SIZE`
+batches. Only when every chunk has a valid vector are all vectors and the profile written in
+one commit. Any provider or vector error leaves `failed` with no vectors and no profile.
+`recover_stale_indexing` fails `indexing` rows older than `OPERATION_TIMEOUT_SECONDS`.
+
+Admin route: `POST /api/v1/documents/{id}/index` (503 `ai_unavailable` without a model).
+Operator: `python -m app.operator index` (see the runbook).
