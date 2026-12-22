@@ -1,20 +1,27 @@
 """Visitor uploads over HTTP: consent, policy caps, supported kinds and scoping."""
 
+import datetime
 import io
 import zipfile
 
 import pytest
 import sqlalchemy as sa
+from app.cleanup import prune_visitors, purge_due_documents, run_cleanup
 from app.main import create_app
 from app.models import (
+    AuthSession,
     ChatSession,
     Document,
     Message,
     MessageEvidence,
     SourceFragment,
+    UsageCounter,
+    User,
+    Workspace,
 )
 from app.settings import load_settings
 from app.storage import LocalObjectStore, StorageUnavailable
+from app.workflow import workspace_operation
 from fastapi.testclient import TestClient
 from tests.fakes import FakeEmbeddingProvider
 from tests.pdfs import make_pdf
@@ -308,3 +315,118 @@ def test_expired_file_can_be_deleted(make, migrated_database):
     url = f"/api/v1/personal/documents/{doc}"
     assert client.get(url).json()["status"] == "expired"
     assert client.delete(url).status_code == 204
+
+
+def backdate(engine, where, **interval):
+    with engine.begin() as connection:
+        connection.execute(sa.update(Document).where(where).values(**interval))
+
+
+EXPIRED = dict(
+    created_at=sa.func.now() - sa.text("interval '2 hours'"),
+    expires_at=sa.func.now() - sa.text("interval '1 hour'"),
+)
+
+
+def test_cleanup_purges_only_expired_personal_files_and_their_chats(
+    make, migrated_database
+):
+    client, application = make()
+    settings, store = application.state.settings, application.state.store
+    old = send(client, "o.txt", b"old").json()["id"]
+    fresh = send(client, "f.txt", b"fresh").json()["id"]
+    with migrated_database.connect() as connection:
+        workspace = connection.execute(
+            sa.select(Document.workspace_id).limit(1)
+        ).scalar_one()
+    chat(migrated_database, workspace, [old])
+    backdate(migrated_database, Document.id == old, **EXPIRED)
+    assert purge_due_documents(migrated_database, store, settings) == 1
+    with migrated_database.connect() as connection:
+        left = set(connection.execute(sa.select(Document.id)).scalars())
+    assert {str(i) for i in left} == {fresh}
+    assert count(migrated_database, ChatSession) == 0
+
+
+def test_cleanup_skips_busy_workspace_and_retries_failed_deletes(
+    make, migrated_database, tmp_path
+):
+    client, application = make()
+    settings = application.state.settings
+    application.state.store = store = FlakyStore(tmp_path / "flaky")
+    doc = send(client, "o.txt", b"old").json()["id"]
+    backdate(migrated_database, Document.id == doc, **EXPIRED)
+    with migrated_database.connect() as connection:
+        workspace = connection.execute(sa.select(Document.workspace_id)).scalar_one()
+    with workspace_operation(migrated_database, workspace):
+        assert purge_due_documents(migrated_database, store, settings) == 0
+    assert count(migrated_database, Document) == 1
+    assert purge_due_documents(migrated_database, store, settings) == 0
+    assert count(migrated_database, Document) == 1
+    store.fail = False
+    assert purge_due_documents(migrated_database, store, settings) == 1
+    assert count(migrated_database, Document) == 0
+
+
+def test_self_hosted_files_without_expiry_are_never_collected(make, migrated_database):
+    client, application = make()
+    send(client, "k.txt", b"keep")
+    run_cleanup(migrated_database, application.state.store, application.state.settings)
+    assert count(migrated_database, Document) == 1
+
+
+def test_cleanup_recovers_interrupted_uploads(make, migrated_database):
+    client, application = make()
+    doc = send(client, "p.txt", b"stuck").json()["id"]
+    with migrated_database.begin() as connection:
+        connection.execute(
+            sa.text("ALTER TABLE documents DISABLE TRIGGER documents_updated_at")
+        )
+        connection.execute(
+            sa.text(
+                "UPDATE documents SET status='processing', created_at=now() - interval '1 day', "
+                "updated_at=now() - interval '1 day'"
+            )
+        )
+        connection.execute(
+            sa.text("ALTER TABLE documents ENABLE TRIGGER documents_updated_at")
+        )
+    run_cleanup(migrated_database, application.state.store, application.state.settings)
+    with migrated_database.connect() as connection:
+        row = connection.execute(
+            sa.select(Document.status, Document.error_code).where(Document.id == doc)
+        ).one()
+    assert tuple(row) == ("failed", "interrupted")
+
+
+def test_prune_removes_idle_visitors_sessions_and_old_counters(make, migrated_database):
+    keeper, _ = make()
+    send(keeper, "k.txt", b"keep")
+    make()
+    with migrated_database.begin() as connection:
+        connection.execute(
+            sa.update(AuthSession).values(
+                expires_at=sa.func.now() - sa.text("interval '1 minute'"),
+                created_at=sa.func.now() - sa.text("interval '1 day'"),
+            )
+        )
+        connection.execute(
+            sa.insert(UsageCounter).values(
+                user_id=None, usage_day=datetime.date(2020, 1, 1)
+            )
+        )
+    result = prune_visitors(migrated_database)
+    assert result["counters"] >= 1 and count(migrated_database, AuthSession) == 0
+    assert (
+        count(migrated_database, User) == 1 and count(migrated_database, Workspace) == 2
+    )
+
+
+def test_returning_visitor_expired_file_is_purged_on_session_read(
+    make, migrated_database
+):
+    client, _ = make()
+    send(client, "o.txt", b"old")
+    backdate(migrated_database, Document.workspace_kind == "personal", **EXPIRED)
+    assert client.get("/api/v1/session").status_code == 200
+    assert count(migrated_database, Document) == 0

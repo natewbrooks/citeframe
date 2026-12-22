@@ -1,10 +1,14 @@
 """Process liveness, database readiness and public capabilities."""
 
+import asyncio
+from contextlib import asynccontextmanager
+
 import psycopg
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.cleanup import cleanup_loop
 from app.constants import RATE_LIMIT_WINDOW_SECONDS
 from app.documents import get_engine
 from app.documents import router as documents_router
@@ -22,9 +26,24 @@ from app.sessions import router as sessions_router
 from app.settings import Settings, load_settings
 
 
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    task = (
+        asyncio.create_task(cleanup_loop(application))
+        if application.state.settings.visitor_workspaces_available
+        else None
+    )
+    yield
+    if task:
+        task.cancel()
+
+
 def create_app(settings: Settings) -> FastAPI:
     application = FastAPI(
-        title="Citeframe", version="0.1.0", dependencies=[Depends(reject_unsafe_text)]
+        title="Citeframe",
+        version="0.1.0",
+        dependencies=[Depends(reject_unsafe_text)],
+        lifespan=lifespan,
     )
     application.state.settings = settings
     application.add_middleware(

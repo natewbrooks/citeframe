@@ -3,6 +3,7 @@
 import datetime
 import hashlib
 import hmac
+import logging
 import secrets
 from dataclasses import dataclass
 from uuid import UUID
@@ -12,13 +13,15 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Engine
 
+from app.cleanup import purge_due_documents
 from app.constants import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
-from app.documents import get_engine
+from app.documents import get_engine, get_store
 from app.errors import ApiError
 from app.models import AuthSession, Document, User, Workspace
 from app.region import region_blocked
 from app.security import client_address
 from app.settings import Settings
+from app.storage import ObjectStore
 
 
 @dataclass(frozen=True)
@@ -138,9 +141,20 @@ router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_enabled)])
 
 
 @router.get("/session")
-def read_session(request: Request, visitor: Visitor | None = Depends(get_visitor)):
+def read_session(
+    request: Request,
+    visitor: Visitor | None = Depends(get_visitor),
+    engine: Engine = Depends(get_engine),
+    store: ObjectStore = Depends(get_store),
+):
+    settings = request.app.state.settings
+    if visitor:
+        try:
+            purge_due_documents(engine, store, settings, visitor.workspace_id)
+        except Exception:
+            logging.getLogger("app").exception("returning visitor cleanup failed")
     token, expires_at = (visitor.token, visitor.expires_at) if visitor else (None, None)
-    return session_body(request.app.state.settings, token, expires_at)
+    return session_body(settings, token, expires_at)
 
 
 @router.post("/session", dependencies=[Depends(require_origin)])

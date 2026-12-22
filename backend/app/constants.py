@@ -78,6 +78,9 @@ INVENTORY_HEADERS = ("hostname", "environment", "owner", "os")
 NETWORK_ATTRIBUTES = ("hostname", "segment", "externally_accessible")
 
 GENERAL_KINDS = ("pdf", "word", "spreadsheet", "text")
+# Per cleanup run: files handled and usage counters kept (days).
+CLEANUP_BATCH = 100
+COUNTER_RETENTION_DAYS = 2
 # Visitor uploads: the kind comes from the extension, never from the client.
 PERSONAL_EXTENSIONS = MappingProxyType(
     {".pdf": "pdf", ".docx": "word", ".xlsx": "spreadsheet", ".txt": "text"}

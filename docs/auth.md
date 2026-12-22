@@ -81,3 +81,16 @@ know the mode. Callers take `reserve_operation_permit` (a permit when
 The schema has no count or size constraint, so the same migrations serve both modes.
 The personal upload and index routes call these functions, and chat will in DI-S06.
 Tests: `integration/test_deployment_policy.py`, `integration/test_personal_upload.py`.
+
+## Cleanup
+
+`backend/app/cleanup.py` runs once at startup and every `CLEANUP_INTERVAL_MINUTES` while
+visitor workspaces are available. A pass deletes expired personal files and retries
+half-finished deletes (up to 100 per pass, expiry compared with database time, files
+without a stored expiry and curated files never), recovers stale `reserved`, `processing`
+and `indexing` rows, drops expired sessions, visitors with no live session, file or chat,
+and usage counters older than two days. Each file takes the normal per-workspace lock, so a
+busy workspace is skipped until the next pass. `GET /session` runs the same file purge for
+the returning visitor's workspace so an expired file does not wait for the schedule. Reads
+already hide expired files, so cleanup is never the access control. Logs hold counts and
+IDs only. There is no orphan scan. Tests: `integration/test_personal_upload.py`.
