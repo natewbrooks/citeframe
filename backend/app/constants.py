@@ -26,6 +26,9 @@ SUMMARIZE_PHRASES = (
     "give me an overview",
     "overview",
 )
+NEW_CHAT_TITLE = "New chat"
+# Earlier turns get at most this share of the context text budget.
+HISTORY_SHARE = 4
 NO_EVIDENCE_TEXT = (
     "I could not find relevant passages in the selected files. "
     "Try Summarize or include more files."

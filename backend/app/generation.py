@@ -312,8 +312,12 @@ def generate_answer(
     document_ids: list[UUID],
     workspace_ids: list[UUID],
     requested_intent: str | None = None,
+    history: list[tuple[str, str]] = (),
 ) -> Answer:
-    """Answer from the included files only. Facts come from code, never from the model."""
+    """Answer from the included files only. Facts come from code, never from the model.
+
+    `history` is earlier `(role, text)` turns, sent as context ahead of the question.
+    """
     intent = detect_intent(message, requested_intent)
     with engine.connect() as connection:
         included = connection.execute(
@@ -347,6 +351,13 @@ def generate_answer(
         if intent == "summarize"
         else f"Question: {message}"
     )
+    if history:
+        task = (
+            "Earlier turns:\n"
+            + "\n".join(f"{role}: {text}" for role, text in history)
+            + "\n\n"
+            + task
+        )
     try:
         text, ids = _parse(
             generator.generate(SYSTEM_PROMPT, task + "\n\n" + "\n".join(sections)),
