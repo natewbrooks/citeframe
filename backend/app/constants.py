@@ -4,6 +4,10 @@ from types import MappingProxyType
 
 VECTOR_DIMENSIONS = 768
 
+# Distinct advisory lock key namespaces (int4).
+WORKSPACE_LOCK_NAMESPACE = 1
+PERMIT_LOCK_NAMESPACE = 2
+
 DEFAULTS = MappingProxyType(
     {
         "app_mode": "self_hosted",
