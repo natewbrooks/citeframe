@@ -54,6 +54,13 @@ manifest date when `DEMO_FIXTURES_ENABLED`, else the UTC date, also in `/capabil
 `POST /personal/documents` is also limited per client by `PER_CLIENT_HOURLY_UPLOADS` (429 with
 `Retry-After`), checked after consent and file type.
 
+`GET /demo/examples` (`backend/app/demo.py`, same access as curated reads) returns the recorded
+examples in `DEMO_EXAMPLES`. Each carries its question, filters, `as_of`, the pinned fixture path
+and hash, facts computed from the current snapshot with source IDs and locators, and a
+`recorded_example` text labeled as not live. An example is dropped when the fixture hash or the
+computed finding codes differ from the pinned values. With demo fixtures disabled or unverified the
+list is empty (200). No model is called.
+
 Chat routes (`backend/app/chat.py`, visitor cookie, under `/personal/chat`): `POST` and `GET
 /sessions`, `DELETE /sessions/{id}`, `GET /sessions/{id}/messages?after=&limit=` and `POST
 /sessions/{id}/messages` (`message`, `consent_version`, `expected_last_sequence`, optional

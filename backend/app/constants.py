@@ -244,3 +244,29 @@ DEMO_REQUIRED_CAPS = (
     "max_chat_sessions",
     "max_turns_per_session",
 )
+
+# Recorded examples are valid only for this exact fixture file and result set.
+DEMO_EXAMPLES = (
+    {
+        "id": "overdue-critical-production",
+        "question": "Which critical production findings are overdue?",
+        "filters": {
+            "severity": "critical",
+            "environment": "production",
+            "overdue": True,
+        },
+        "fixture": "findings.json",
+        "sha256": "6f17dd237d70b5fb5cbf23f63fd486ac4b2be83abf8ccad1d85d59ce3e76d4a4",
+        "finding_codes": ("F-001",),
+        "explanation": "F-001 on WEB-01 is the only critical production finding past its deadline.",
+    },
+    {
+        "id": "overdue-open",
+        "question": "Which open findings are overdue?",
+        "filters": {"overdue": True},
+        "fixture": "findings.json",
+        "sha256": "6f17dd237d70b5fb5cbf23f63fd486ac4b2be83abf8ccad1d85d59ce3e76d4a4",
+        "finding_codes": ("F-001", "F-003"),
+        "explanation": "F-001 and F-003 are open past their policy deadline.",
+    },
+)
