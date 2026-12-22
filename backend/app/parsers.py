@@ -565,16 +565,17 @@ PARSERS: dict[str, Callable[[bytes, dict[str, int]], list[Fragment]]] = {
 }
 
 
-def parse_file(data: bytes, settings: Settings) -> list[Fragment]:
-    """Parse in a killable child with a memory cap. Raises `ParseError`."""
+def run_child(entry: str, argument, data: bytes, settings: Settings) -> dict:
+    """Run `module.function(argument)` in a killable child and return its JSON payload."""
+    module, function = entry.rsplit(".", 1)
     try:
         result = run_bounded(
             [
                 sys.executable,
                 "-c",
                 f"import sys;sys.path.insert(0,{str(Path(__file__).parents[1])!r});"
-                "from app.parsers import _main;_main(__import__('json').loads(sys.argv[1]))",
-                json.dumps(limits_from(settings)),
+                f"from {module} import {function} as f;f(__import__('json').loads(sys.argv[1]))",
+                json.dumps(argument),
             ],
             settings.parser_timeout_seconds,
             data,
@@ -587,6 +588,12 @@ def parse_file(data: bytes, settings: Settings) -> list[Fragment]:
         raise ParseError("invalid_file", "File could not be read") from None
     if "error" in payload:
         raise ParseError(payload["error"], payload["message"])
+    return payload
+
+
+def parse_file(data: bytes, settings: Settings) -> list[Fragment]:
+    """Parse in a killable child with a memory cap. Raises `ParseError`."""
+    payload = run_child("app.parsers._main", limits_from(settings), data, settings)
     return [Fragment(**item) for item in payload["fragments"]]
 
 

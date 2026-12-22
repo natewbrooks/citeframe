@@ -1,5 +1,6 @@
 """Domain contracts and immutable operational defaults, separate from migrations."""
 
+import re
 from types import MappingProxyType
 
 VECTOR_DIMENSIONS = 768
@@ -7,6 +8,19 @@ VECTOR_DIMENSIONS = 768
 # Distinct advisory lock key namespaces (int4).
 WORKSPACE_LOCK_NAMESPACE = 1
 PERMIT_LOCK_NAMESPACE = 2
+
+SEVERITIES = ("critical", "high", "medium", "low")
+ENVIRONMENTS = ("production", "development", "test", "staging")
+# Canonical host and finding keys, matching the database checks.
+KEY_PATTERNS = MappingProxyType(
+    {
+        "hostname": re.compile(r"[A-Z0-9][A-Z0-9.-]{0,252}"),
+        "finding_code": re.compile(r"[A-Z0-9][A-Z0-9.-]{0,99}"),
+    }
+)
+TEXT_LIMITS = MappingProxyType({"owner": 200, "os": 200})
+INVENTORY_SHEET = "Assets"
+INVENTORY_HEADERS = ("hostname", "environment", "owner", "os")
 
 GENERAL_KINDS = ("pdf", "word", "spreadsheet", "text")
 # Server-assigned media type per document kind. Client values are never stored.
