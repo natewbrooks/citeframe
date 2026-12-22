@@ -117,6 +117,13 @@ def test_every_supported_kind_uploads_with_consent_and_stays_scoped(
     assert facts == 0
 
 
+def test_per_client_hourly_upload_limit(make):
+    client, _ = make(PER_CLIENT_HOURLY_UPLOADS="1")
+    assert send(client, "a.txt", b"one").status_code == 201
+    limited = send(client, "b.txt", b"two")
+    assert limited.status_code == 429 and "retry-after" in limited.headers
+
+
 def test_consent_csrf_type_and_duplicate_rules(make):
     client, _ = make()
     assert send(client, "a.txt", b"x", "old").status_code == 409

@@ -53,6 +53,9 @@ def create_app(settings: Settings) -> FastAPI:
     application.state.session_limiter = RateLimiter(
         settings.per_client_hourly_sessions, RATE_LIMIT_WINDOW_SECONDS
     )
+    application.state.upload_limiter = RateLimiter(
+        settings.per_client_hourly_uploads, RATE_LIMIT_WINDOW_SECONDS
+    )
     application.state.ai_limiter = RateLimiter(
         settings.per_client_hourly_ai_jobs, RATE_LIMIT_WINDOW_SECONDS
     )

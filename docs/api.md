@@ -51,6 +51,9 @@ means known not overdue. Missing network or policy is null. Each row has `source
 fragment IDs that resolve through `/evidence`. The default `as_of` is the fixture
 manifest date when `DEMO_FIXTURES_ENABLED`, else the UTC date, also in `/capabilities`.
 
+`POST /personal/documents` is also limited per client by `PER_CLIENT_HOURLY_UPLOADS` (429 with
+`Retry-After`), checked after consent and file type.
+
 Chat routes (`backend/app/chat.py`, visitor cookie, under `/personal/chat`): `POST` and `GET
 /sessions`, `DELETE /sessions/{id}`, `GET /sessions/{id}/messages?after=&limit=` and `POST
 /sessions/{id}/messages` (`message`, `consent_version`, `expected_last_sequence`, optional
