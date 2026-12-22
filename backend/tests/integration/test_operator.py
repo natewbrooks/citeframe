@@ -90,14 +90,14 @@ def test_extra_document_and_count_mismatch(migrated_database, env):
     seed_curated(migrated_database, store, settings, fixtures)
     import io
 
-    from app.ingestion import upload_curated_document
+    from app.ingestion import upload_document
     from app.persistence import import_document
 
     with migrated_database.connect() as connection:
         workspace = connection.execute(
             sa.text("SELECT id FROM workspaces WHERE kind='curated'")
         ).scalar_one()
-    extra = upload_curated_document(
+    extra = upload_document(
         migrated_database,
         store,
         settings,

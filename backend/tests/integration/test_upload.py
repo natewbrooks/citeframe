@@ -7,7 +7,7 @@ import os
 import pytest
 import sqlalchemy as sa
 from app.errors import ApiError
-from app.ingestion import retry_upload, upload_curated_document
+from app.ingestion import retry_upload, upload_document
 from app.models import Document
 from app.settings import load_settings
 from app.storage import LocalObjectStore, StorageUnavailable
@@ -34,7 +34,7 @@ def pdf():
 
 
 def upload(engine, store, workspace, data, kind="pdf"):
-    return upload_curated_document(
+    return upload_document(
         engine, store, SETTINGS, workspace, kind, "a.pdf", io.BytesIO(data)
     )
 

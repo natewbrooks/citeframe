@@ -213,7 +213,7 @@ def age(engine, document_id):
 
 def reserve(engine, store, kind, data, put=True):
     """Leave a row as a crash would: reserved, optionally with the object stored."""
-    from app.ingestion import upload_curated_document
+    from app.ingestion import upload_document
 
     class Crash(Exception):
         pass
@@ -229,7 +229,7 @@ def reserve(engine, store, kind, data, put=True):
             sa.text("SELECT id FROM workspaces WHERE kind='curated'")
         ).scalar_one()
     with pytest.raises(Crash):
-        upload_curated_document(
+        upload_document(
             engine,
             Interrupted(store.root),
             load_settings({}),

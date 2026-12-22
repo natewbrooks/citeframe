@@ -242,16 +242,12 @@ def test_same_file_may_exist_in_two_workspaces(env):
     add_document(env, second)
 
 
-def test_paid_and_mutating_personal_routes_are_not_mounted(env):
+def test_delete_chat_and_quota_writes_are_not_mounted(env):
     _, _, _, visitor = env
     client, workspace = visitor()
     document, _ = add_document(env, workspace)
     base = "/api/v1/personal"
     attempts = [
-        ("post", f"{base}/documents"),
-        ("get", f"{base}/documents"),
-        ("post", f"{base}/documents/{document}/retry"),
-        ("post", f"{base}/documents/{document}/index"),
         ("delete", f"{base}/documents/{document}"),
         ("get", f"{base}/chat/sessions"),
         ("post", f"{base}/chat/sessions"),

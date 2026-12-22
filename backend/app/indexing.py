@@ -19,6 +19,7 @@ from app.embeddings import (
 from app.errors import ApiError
 from app.ingestion import _busy, _update, read_original
 from app.models import Document, SourceFragment
+from app.policies.deployment_policy import reserve_usage
 from app.security import require_admin
 from app.settings import Settings
 from app.storage import ObjectStore
@@ -62,9 +63,11 @@ def index_document(
     settings: Settings,
     provider: EmbeddingProvider,
     document_id: UUID,
+    user_id: UUID | None = None,
 ) -> None:
     """Embed all fragments under the workspace lock, then commit them in one write.
 
+    A visitor's `user_id` charges one daily AI attempt before any provider call.
     The profile and old vectors are cleared before any provider call. Any failure
     leaves `failed` with no vectors and no profile. Raises `ApiError`.
     """
@@ -87,6 +90,8 @@ def index_document(
             _check_eligible(doc, settings)
             read_original(operation, store, doc)
             with operation.transaction() as connection:
+                if user_id:
+                    reserve_usage(connection, settings, user_id, "ai")
                 _update(
                     connection,
                     document_id,

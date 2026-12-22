@@ -37,7 +37,17 @@ can_delete}` and their fragments, download and evidence return 404. Responses ar
 `no-store`. `generation.resolve_documents` is the one function that turns submitted file
 IDs into an allowed list (ready samples plus the visitor's eligible files, empty means
 all, anything else 404), and retrieval and answers take workspace IDs from it. Upload,
-retry, index, delete, quota and chat routes are not mounted yet.
+delete and chat routes are not mounted yet.
+
+Personal writes need the session cookie, exact Origin and CSRF token. `POST
+/personal/documents` (multipart `file`, `consent_version`) refuses an outdated consent
+version (409), takes the kind from the extension (`.pdf`, `.docx`, `.xlsx`, `.txt`, else
+422) and admits through the deployment policy: daily upload charge, duplicate (200), then
+the document cap (409). The row stores the consent version and the configured expiry (NULL
+when retention is off), then parses to general fragments only, no curated facts.
+`POST /personal/documents/{id}/retry` re-verifies and re-parses. `POST
+/personal/documents/{id}/index` charges one daily AI attempt before the provider call and
+needs live AI. `GET /personal/documents` lists the owner's files.
 
 Tests: `backend/tests/unit/test_session_guards.py`, `integration/test_sessions.py` and
 `integration/test_personal_isolation.py`.
@@ -61,5 +71,5 @@ know the mode. Callers take `reserve_operation_permit` (a permit when
   `used`, `limit`, remaining daily attempts and seconds to reset (null when disabled).
 
 The schema has no count or size constraint, so the same migrations serve both modes.
-The personal upload, index and chat services call these functions when DI-S04 and DI-S06
-mount them. Tests: `integration/test_deployment_policy.py`.
+The personal upload and index routes call these functions, and chat will in DI-S06.
+Tests: `integration/test_deployment_policy.py`, `integration/test_personal_upload.py`.

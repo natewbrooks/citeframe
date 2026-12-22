@@ -1,21 +1,27 @@
 """Read-only `/personal` routes. Scope always comes from the cookie, never the client."""
 
+import os
 from uuid import UUID
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from sqlalchemy import Engine
 
+from app.constants import PERSONAL_EXTENSIONS
 from app.documents import dto, fragment_page, get_engine, get_store, send_original
+from app.embeddings import EmbeddingProvider
 from app.errors import ApiError
+from app.indexing import get_embedder, index_document
+from app.ingestion import upload_document
 from app.models import Document, SourceFragment
+from app.persistence import import_document, retry_document
 from app.policies.deployment_policy import (
     count_documents,
     remaining_today,
     seconds_until_reset,
 )
 from app.queries import evidence_body
-from app.sessions import Visitor, require_enabled, require_visitor
+from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
 from app.storage import ObjectStore
 
 router = APIRouter(prefix="/api/v1/personal", dependencies=[Depends(require_enabled)])
@@ -68,6 +74,101 @@ def get_quota(
     }
 
 
+def owned_body(settings, doc) -> dict:
+    """Owner view of a row. Expired or deleting files show only their state."""
+    if doc.expired or doc.status == "deleting":
+        status = "deleting" if doc.status == "deleting" else "expired"
+        return {"id": str(doc.id), "status": status, "can_delete": True}
+    return dto(doc, False) | {
+        "expires_at": doc.expires_at.isoformat() if doc.expires_at else None,
+        "index_status": doc.index_status,
+        "consent_current": doc.consent_version == settings.current_consent_version,
+        "can_delete": True,
+    }
+
+
+@router.get("/documents")
+def list_documents(
+    request: Request,
+    visitor: Visitor = Depends(require_visitor),
+    engine: Engine = Depends(get_engine),
+) -> dict:
+    with engine.connect() as connection:
+        rows = connection.execute(
+            sa.select(Document, EXPIRED.label("expired"))
+            .where(Document.workspace_id == visitor.workspace_id)
+            .order_by(Document.created_at, Document.id)
+        ).all()
+    settings = request.app.state.settings
+    return {"items": [owned_body(settings, row) for row in rows], "total": len(rows)}
+
+
+@router.post("/documents")
+def upload_document_route(
+    request: Request,
+    response: Response,
+    file: UploadFile = File(),
+    consent_version: str = Form(),
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+    store: ObjectStore = Depends(get_store),
+) -> dict:
+    settings = request.app.state.settings
+    if consent_version != settings.current_consent_version:
+        raise ApiError(409, "consent_outdated", "Consent version is outdated")
+    name = file.filename or ""
+    kind = PERSONAL_EXTENSIONS.get(os.path.splitext(name)[1].lower())
+    if kind is None:
+        raise ApiError(422, "unsupported_type", "Unsupported file type")
+    result = upload_document(
+        engine,
+        store,
+        settings,
+        visitor.workspace_id,
+        kind,
+        name,
+        file.file,
+        (visitor.user_id, consent_version),
+    )
+    if result.duplicate:
+        response.status_code = 200
+    else:
+        import_document(engine, store, settings, result.document_id)
+        response.status_code = 201
+    return owned_body(settings, owned_document(engine, visitor, result.document_id))
+
+
+@router.post("/documents/{document_id}/retry")
+def retry_document_route(
+    request: Request,
+    document_id: UUID,
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+    store: ObjectStore = Depends(get_store),
+) -> dict:
+    settings = request.app.state.settings
+    visible_document(engine, visitor, document_id)
+    retry_document(engine, store, settings, document_id)
+    return owned_body(settings, owned_document(engine, visitor, document_id))
+
+
+@router.post("/documents/{document_id}/index")
+def index_document_route(
+    request: Request,
+    document_id: UUID,
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+    store: ObjectStore = Depends(get_store),
+) -> dict:
+    settings = request.app.state.settings
+    visible_document(engine, visitor, document_id)
+    if not settings.live_ai_enabled:
+        raise ApiError(503, "ai_unavailable", "Live AI is not available")
+    provider: EmbeddingProvider = get_embedder(request)
+    index_document(engine, store, settings, provider, document_id, visitor.user_id)
+    return owned_body(settings, owned_document(engine, visitor, document_id))
+
+
 @router.get("/documents/{document_id}")
 def get_document(
     request: Request,
@@ -75,17 +176,9 @@ def get_document(
     visitor: Visitor = Depends(require_visitor),
     engine: Engine = Depends(get_engine),
 ) -> dict:
-    doc = owned_document(engine, visitor, document_id)
-    if doc.expired or doc.status == "deleting":
-        status = "deleting" if doc.status == "deleting" else "expired"
-        return {"id": str(doc.id), "status": status, "can_delete": True}
-    settings = request.app.state.settings
-    return dto(doc, False) | {
-        "expires_at": doc.expires_at.isoformat() if doc.expires_at else None,
-        "index_status": doc.index_status,
-        "consent_current": doc.consent_version == settings.current_consent_version,
-        "can_delete": True,
-    }
+    return owned_body(
+        request.app.state.settings, owned_document(engine, visitor, document_id)
+    )
 
 
 @router.get("/documents/{document_id}/fragments")

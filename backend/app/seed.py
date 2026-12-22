@@ -11,7 +11,7 @@ from sqlalchemy import Engine
 from app.constants import CURATED_KINDS, SEED_ORDER
 from app.curated import parse_curated
 from app.errors import ApiError
-from app.ingestion import upload_curated_document
+from app.ingestion import upload_document
 from app.models import (
     Asset,
     AssetNetwork,
@@ -56,7 +56,7 @@ def seed_curated(
     workspace_id = curated_workspace_id(engine)
     recover_stale(engine, store, settings)
     for entry, data in files:
-        result = upload_curated_document(
+        result = upload_document(
             engine,
             store,
             settings,
