@@ -1,10 +1,24 @@
-export function App() {
+import { Provider } from 'react-redux';
+import { Route, Routes } from 'react-router';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Layout } from './components/Layout';
+import { Findings, NotFound, Workspace } from './pages/Pages';
+import { Privacy } from './pages/Privacy';
+import type { AppStore } from './store';
+
+export function App({ store }: { store: AppStore }) {
   return (
-  <main>
-    <h1>Citeframe</h1>
-    <p>From documents to defensible answers.</p>
-    <p>Development foundation. Document processing and chat are not available yet.</p>
-    <a href="/api/v1/health/ready">Check backend readiness</a>
-  </main>
+    <Provider store={store}>
+      <ErrorBoundary>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Workspace />} />
+            <Route path="findings" element={<Findings />} />
+            <Route path="privacy" element={<Privacy />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </ErrorBoundary>
+    </Provider>
   );
 }
