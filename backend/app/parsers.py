@@ -1,12 +1,16 @@
 """Visitor file parsers. Run in a bounded child and return fragments, never rows."""
 
+import csv
+import datetime
 import io
 import json
+import math
 import re
 import resource
 import sys
 import zipfile
-from collections.abc import Callable, Iterator
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -47,6 +51,9 @@ def limits_from(settings: Settings) -> dict[str, int]:
             "max_archive_entries",
             "max_xml_depth",
             "max_xml_nodes",
+            "max_spreadsheet_rows",
+            "max_spreadsheet_columns",
+            "max_spreadsheet_cells",
         )
     }
 
@@ -152,6 +159,7 @@ OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 OOXML_PARTS = {
     "word/document.xml": "docx",
     "ppt/presentation.xml": "pptx",
+    "xl/workbook.xml": "xlsx",
 }
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
@@ -315,10 +323,16 @@ def decode_text(data: bytes) -> str:
 
 
 def parse_text(data: bytes, limits: dict[str, int]) -> list[Fragment]:
-    """Plain text by line range. Never rendered, executed or resolved."""
-    text = clean_text(decode_text(data)).strip()
+    """Plain text by line range, or CSV when every sampled line splits the same way."""
+    raw = clean_text(decode_text(data)).strip("\r\n")
+    text = raw.strip()
     if not text:
         raise ParseError("empty", "File has no text")
+    if delimiter := csv_delimiter(raw):
+        rows = csv_rows(raw, delimiter)
+        return spreadsheet_fragments(
+            [("csv", read_sheet(rows, limits, Cells()))], limits
+        )
     budget, fragments, seen = Budget(limits), [], set()
     budget.add_text(text)
     for index, (start, end) in enumerate(chunk_spans(text, limits), 1):
@@ -333,10 +347,220 @@ def parse_text(data: bytes, limits: dict[str, int]) -> list[Fragment]:
     return fragments
 
 
+NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
+SAMPLE_LINES = 20
+ROWS_PER_CHUNK = 20
+TOP_VALUES = 3
+
+
+class Cells:
+    """Running cell count across sheets for the workbook-wide cap."""
+
+    count = 0
+
+
+def csv_delimiter(text: str) -> str | None:
+    """Delimiter when the first lines all split into the same 2+ columns."""
+    lines = [line for line in text.splitlines()[:SAMPLE_LINES] if line.strip()]
+    if len(lines) < 2:
+        return None
+    try:
+        dialect = csv.Sniffer().sniff("\n".join(lines), delimiters=",;\t|")
+        widths = {len(row) for row in csv.reader(lines, dialect)}
+    except csv.Error:
+        return None
+    return dialect.delimiter if len(widths) == 1 and min(widths) >= 2 else None
+
+
+def csv_value(cell: str):
+    cell = cell.strip()
+    if NUMBER.fullmatch(cell):
+        return float(cell) if re.search(r"[.eE]", cell) else int(cell)
+    return cell or None
+
+
+def csv_rows(text: str, delimiter: str) -> Iterator[list]:
+    try:
+        for row in csv.reader(io.StringIO(text), delimiter=delimiter):
+            yield [csv_value(cell) for cell in row]
+    except csv.Error:
+        raise ParseError("invalid_file", "CSV could not be read") from None
+
+
+def read_sheet(
+    rows: Iterable[Iterable], limits: dict[str, int], cells: Cells
+) -> list[list]:
+    """Collect rows, refusing the whole file past a row, column or cell cap."""
+    out = []
+    for row in rows:
+        row = list(row)
+        while row and row[-1] is None:
+            row.pop()
+        cells.count += len(row)
+        if (
+            len(out) >= limits["max_spreadsheet_rows"]
+            or len(row) > limits["max_spreadsheet_columns"]
+            or cells.count > limits["max_spreadsheet_cells"]
+        ):
+            raise ParseError(
+                "spreadsheet_too_large", "Spreadsheet is larger than allowed"
+            )
+        out.append(row)
+    return out
+
+
+def cell_text(value, limit: int) -> str:
+    text = "" if value is None else clean_text(str(value)).replace("\n", " ")
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def number_text(value: float) -> str:
+    return f"{value:.10g}"
+
+
+def value_kind(value) -> str:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    return "date" if isinstance(value, (datetime.date, datetime.time)) else "text"
+
+
+def profile_lines(
+    name: str, header: list[str], rows: list[list], width: int
+) -> list[str]:
+    """Per column facts computed in code, never by a model."""
+    lines = [f"Sheet {name}: {len(rows)} rows, {width} columns"]
+    for index in range(width):
+        values = [row[index] if index < len(row) else None for row in rows]
+        values = [v for v in values if v is not None and str(v).strip() != ""]
+        kinds = Counter(value_kind(v) for v in values)
+        kind = next(iter(kinds)) if len(kinds) == 1 else "mixed" if kinds else "empty"
+        detail = (
+            ", ".join(f"{k} {n}" for k, n in kinds.items()) if kind == "mixed" else ""
+        )
+        line = (
+            f"{name} | {cell_text(header[index], 60)}: {kind}"
+            f"{f' ({detail})' if detail else ''}, {len(values)} values, "
+            f"{len(rows) - len(values)} missing"
+        )
+        numbers = [v for v in values if value_kind(v) == "number" and math.isfinite(v)]
+        if numbers:
+            line += (
+                f", min {number_text(min(numbers))}, max {number_text(max(numbers))}"
+                f", sum {number_text(math.fsum(numbers))}"
+                f", average {number_text(math.fsum(numbers) / len(numbers))}"
+            )
+        words = Counter(v.strip() for v in values if value_kind(v) == "text")
+        if words:
+            top = ", ".join(
+                f'"{cell_text(word, 40)}" ({n})'
+                for word, n in words.most_common(TOP_VALUES)
+            )
+            line += f", most common {top}"
+        lines.append(line)
+    return lines
+
+
+def spreadsheet_fragments(
+    sheets: list[tuple[str, list[list]]], limits: dict[str, int]
+) -> list[Fragment]:
+    """Profile fragments first, then about 20 rows per chunk with the header repeated."""
+    budget, profile, chunks = Budget(limits), [], []
+    clip = limits["chunk_chars"] // 2
+    for name, rows in sheets:
+        width = max(map(len, rows), default=0)
+        first = rows[0] if rows else []
+        has_header = bool(first) and all(
+            isinstance(v, str) for v in first if v is not None
+        )
+        header = [
+            cell_text(first[i] if has_header and i < len(first) else None, clip)
+            or f"column {i + 1}"
+            for i in range(width)
+        ]
+        start = 1 if has_header else 0
+        body = [row for row in rows[start:] if any(v is not None for v in row)]
+        profile += profile_lines(name, header, body, width)
+        head = " | ".join(header)
+        pending: list[tuple[int, str]] = []
+        size = len(head)
+
+        def flush():
+            nonlocal size
+            if pending:
+                chunks.append(
+                    Fragment(
+                        "spreadsheet",
+                        f"{name}!rows:{pending[0][0]}-{pending[-1][0]}",
+                        "\n".join([head, *(line for _, line in pending)]),
+                    )
+                )
+            pending.clear()
+            size = len(head)
+
+        for number, row in enumerate(rows[start:], start + 1):
+            if not any(v is not None for v in row):
+                continue
+            line = " | ".join(cell_text(v, clip) for v in row)
+            if (
+                len(pending) >= ROWS_PER_CHUNK
+                or size + len(line) + 1 > limits["chunk_chars"]
+            ):
+                flush()
+            pending.append((number, line))
+            size += len(line) + 1
+        flush()
+    fragments, piece = [], []
+    for line in [*profile, None]:
+        if piece and (
+            line is None
+            or sum(map(len, piece)) + len(line) + len(piece) > limits["chunk_chars"]
+        ):
+            fragments.append(
+                Fragment(
+                    "spreadsheet",
+                    f"profile#chunk:{len(fragments) + 1}",
+                    "\n".join(piece),
+                )
+            )
+            piece = []
+        if line is not None:
+            piece.append(line)
+    for fragment in [*fragments, *chunks]:
+        budget.add_text(fragment.content)
+        budget.add_chunk()
+    return [*fragments, *chunks]
+
+
+def parse_xlsx(data: bytes, limits: dict[str, int]) -> list[Fragment]:
+    """Stored values of every sheet. Formulas, macros and links are never run."""
+    from openpyxl import load_workbook
+
+    Package(data, limits)
+    workbook = load_workbook(
+        io.BytesIO(data), read_only=True, data_only=True, keep_links=False
+    )
+    try:
+        cells, sheets = Cells(), []
+        for sheet in workbook.worksheets:
+            sheet.reset_dimensions()
+            sheets.append(
+                (
+                    clean_text(sheet.title),
+                    read_sheet(sheet.iter_rows(values_only=True), limits, cells),
+                )
+            )
+    finally:
+        workbook.close()
+    return spreadsheet_fragments(sheets, limits)
+
+
 PARSERS: dict[str, Callable[[bytes, dict[str, int]], list[Fragment]]] = {
     "pdf": parse_pdf,
     "docx": parse_docx,
     "pptx": parse_pptx,
+    "xlsx": parse_xlsx,
     "text": parse_text,
 }
 

@@ -38,13 +38,24 @@ entities, `MAX_XML_DEPTH`, `MAX_XML_NODES`), bytes actually decompressed are cap
 links are never read. Text decodes as UTF-8 or UTF-16 with a byte-order mark and
 HTML, XML, YAML and JSON stay plain text. Locators: `section:N#chunk:M` (a heading
 starts a section), `slide:N#chunk:M`, `lines:A-B`.
+
+Spreadsheets: `.xlsx` (by `xl/workbook.xml`, `openpyxl` read-only, stored values only, so
+formulas are never evaluated and macros and links never load) and CSV (text whose first
+lines all split the same way on `,` `;` tab or `|`). Every sheet is read. Computed
+profile fragments come first (`profile#chunk:N`: per sheet row and column counts, and per
+column type, missing values, min, max, sum and average for numbers, most common text).
+Then about 20 rows per chunk with the header repeated (`Sheet1!rows:21-40`, real row
+numbers, CSV sheet is `csv`). Without a text-only first row, columns are named
+`column N`. Cells and lines are clipped to half of `CHUNK_CHARS`. Rows, columns or cells
+past `MAX_SPREADSHEET_ROWS`, `MAX_SPREADSHEET_COLUMNS` or `MAX_SPREADSHEET_CELLS` refuse
+the whole file (`spreadsheet_too_large`) and declared sheet dimensions are ignored.
 All parsers clean text with `security.clean_text` (drops U+0000, replaces unpaired
 surrogates). Chunks use `CHUNK_CHARS` with `CHUNK_OVERLAP_CHARS` and never cross a
 section. PDF locators are `page:N#chunk:M`. Page, character or chunk caps
 (`MAX_PDF_PAGES`, `MAX_EXTRACTED_CHARS`, `MAX_DOCUMENT_CHUNKS`) reject the whole file.
 Failures raise `ParseError` with a stable code: `too_many_pages`, `too_much_text`,
 `too_many_chunks`, `encrypted`, `no_text_layer`, `invalid_file`, `parse_timeout`,
-`archive_too_large`, `unsafe_xml`, `xml_too_complex`, `unsupported_*`, `empty`.
+`spreadsheet_too_large`, `archive_too_large`, `unsafe_xml`, `xml_too_complex`, `unsupported_*`, `empty`.
 
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
