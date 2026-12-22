@@ -6,6 +6,8 @@ from pathlib import Path
 from types import MappingProxyType
 
 VECTOR_DIMENSIONS = 768
+# Bump when the task types or normalization change so old vectors stop matching.
+EMBEDDING_PROFILE_VERSION = "v1"
 
 # Distinct advisory lock key namespaces (int4).
 WORKSPACE_LOCK_NAMESPACE = 1
