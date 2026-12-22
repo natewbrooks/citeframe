@@ -1,0 +1,83 @@
+{
+  "fixture_version": 1,
+  "as_of": "2026-12-22",
+  "files": [
+    {
+      "path": "assessment.pdf",
+      "sha256": "3fe35b74ea8006962253e2a99d4f0aaf17c078967bf45758dba01284460d0edd",
+      "size_bytes": 2975,
+      "document_kind": "pdf",
+      "is_listed": true
+    },
+    {
+      "path": "expected.json",
+      "sha256": "b134b4dea62fab882b940c5e48be636ce73457fe81c79365b4e83b31069f1268",
+      "size_bytes": 520,
+      "document_kind": null,
+      "is_listed": false
+    },
+    {
+      "path": "findings.json",
+      "sha256": "6f17dd237d70b5fb5cbf23f63fd486ac4b2be83abf8ccad1d85d59ce3e76d4a4",
+      "size_bytes": 973,
+      "document_kind": "findings_json",
+      "is_listed": true
+    },
+    {
+      "path": "invalid/duplicate-host.xlsx",
+      "sha256": "a0550a922f8a3c5a15bec8a6300ac5c52f7f39da2fcd90c5b31ba54f3bf3028b",
+      "size_bytes": 4929,
+      "document_kind": null,
+      "is_listed": false
+    },
+    {
+      "path": "invalid/duplicate-key.json",
+      "sha256": "72dabafb2ff06c61b88ffecde7a79923c19aedb198e4c12ad7911eb68039dec6",
+      "size_bytes": 50,
+      "document_kind": null,
+      "is_listed": false
+    },
+    {
+      "path": "invalid/invalid-boolean.xml",
+      "sha256": "72416c01f40e05469c2493557bf06394c67cbea380c1965be066b4fe064599bc",
+      "size_bytes": 90,
+      "document_kind": null,
+      "is_listed": false
+    },
+    {
+      "path": "invalid/invalid-days.yaml",
+      "sha256": "e7b2a4766d6bd699f0848479cdb6946e413967c91e5dac244880065985ee492a",
+      "size_bytes": 22,
+      "document_kind": null,
+      "is_listed": false
+    },
+    {
+      "path": "invalid/malformed.pdf",
+      "sha256": "bffb2370a18593abd47b34c7e1932ef56816294c0908caf024b2810efb85877e",
+      "size_bytes": 25,
+      "document_kind": null,
+      "is_listed": false
+    },
+    {
+      "path": "inventory.xlsx",
+      "sha256": "4646273dfa957026f9312ffd0398820c36c4505ce9699d0ded5d14da010d90ce",
+      "size_bytes": 5009,
+      "document_kind": "inventory_xlsx",
+      "is_listed": true
+    },
+    {
+      "path": "network.xml",
+      "sha256": "688402ac9e97b1bbea6d879ea5decbb9640f6c80d0d50148346a99a6d3b03479",
+      "size_bytes": 315,
+      "document_kind": "network_xml",
+      "is_listed": false
+    },
+    {
+      "path": "patch-policy.yaml",
+      "sha256": "b4a52ccc76bdbf6db04e489db7405875f49a5d82c184fc24ed1b4aa50e9a395e",
+      "size_bytes": 55,
+      "document_kind": "policy_yaml",
+      "is_listed": false
+    }
+  ]
+}

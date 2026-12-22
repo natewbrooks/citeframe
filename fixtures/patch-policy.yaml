@@ -1,0 +1,5 @@
+rules:
+  critical: 7
+  high: 14
+  medium: 30
+  low: 90

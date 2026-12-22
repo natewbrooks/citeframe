@@ -1,0 +1,6 @@
+<network>
+  <asset hostname="WEB-01" segment="dmz" externally_accessible="true"/>
+  <asset hostname="DB-01" segment="internal" externally_accessible="false"/>
+  <asset hostname="API-01" segment="dmz" externally_accessible="true"/>
+  <asset hostname="DEV-01" segment="dev" externally_accessible="false"/>
+</network>
