@@ -57,6 +57,16 @@ Failures raise `ParseError` with a stable code: `too_many_pages`, `too_much_text
 `too_many_chunks`, `encrypted`, `no_text_layer`, `invalid_file`, `parse_timeout`,
 `spreadsheet_too_large`, `archive_too_large`, `unsafe_xml`, `xml_too_complex`, `unsupported_*`, `empty`.
 
+Curated sample parsers (`backend/app/curated.py`): `parse_curated(kind, data, settings)`
+runs a strict parser for a known kind (never sniffed) in the same bounded child and
+returns `Curated(records, fragments)` with one fragment per record. Hostnames and finding
+codes share `normalize_key` (trim, uppercase, pattern from `constants.KEY_PATTERNS`).
+Errors: `invalid_schema`, `invalid_record` (message starts with the locator),
+`duplicate_record`, `unsafe_workbook`, `empty`. `inventory_xlsx`: sheet `Assets`, exact
+header `hostname, environment, owner, os`, locators `Assets!row:N`. Every zip part is
+decompressed against `MAX_DECOMPRESSED_BYTES` first, macros, external links and formulas
+are refused, and rows are capped by `MAX_SPREADSHEET_ROWS` for every curated kind.
+
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
 `test_parser_text_storage.py` (integration).
