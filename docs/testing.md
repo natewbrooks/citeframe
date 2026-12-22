@@ -51,3 +51,12 @@ on error and a terminated lock connection.
 Schema gate tests cover readiness failures (missing seed, stale version, missing
 extension), a full downgrade and upgrade without drift, foreign key target and
 type parity, and runtime role grants without DDL.
+
+Golden evaluation (`backend/tests/integration/test_golden_eval.py`, version `GOLDEN_VERSION`):
+twelve synthetic cases over the committed fixtures plus three own files (a vendor note that
+conflicts with the PDF, a spreadsheet with totals, and a prompt-injection note) run through the
+chat service with a concept-based fake embedder and an extractive fake generator. It reports
+retrieval hit@k, citation allowlist and expected evidence, claim and evidence match, correct
+refusal (including no provider call when nothing is retrieved) and deterministic facts compared
+with `fixtures/expected.json`. A pass shows orchestration works. It says nothing about real
+model quality, and no live evaluation is provided.
