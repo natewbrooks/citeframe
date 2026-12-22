@@ -8,8 +8,9 @@ retrieval and Gemini will provide explanations with source citations.
 
 ## Status
 
-Foundation work is in progress. There is no running application or deployment.
-The repository does not yet offer uploads, chat, or a user interface.
+Development scaffold and synthetic fixtures are available. No cloud deployment,
+uploads or chat exist yet. Run `make dev`, open http://localhost:5173; `make stop`
+stops the local stack. See [local deployment](docs/deployment.md).
 
 ## Contracts
 
@@ -21,7 +22,8 @@ The repository does not yet offer uploads, chat, or a user interface.
 
 Use one focused branch and PR per change. Relevant tests must pass before merge.
 Run the private-artifact check with `python scripts/check_private_artifacts.py`.
-No provider credentials are required for repository checks.
+Run `make check` for backend checks and the frontend build.
+No provider credentials are required. `make test-db` starts isolated PostgreSQL.
 
 ## Boundaries
 

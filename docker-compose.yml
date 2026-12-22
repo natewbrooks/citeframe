@@ -1,0 +1,67 @@
+name: citeframe-dev
+services:
+  database:
+    image: pgvector/pgvector:1.0.0-pg16-bookworm@sha256:074426f828739ebf16d1f67451d784117337662be1b699f255346cfbfbb7f281
+    environment:
+      POSTGRES_USER: citeframe_dev
+      POSTGRES_PASSWORD: local-dev-only
+      POSTGRES_DB: citeframe_dev
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U citeframe_dev -d citeframe_dev']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      DATABASE_URL: postgresql://citeframe_dev:local-dev-only@database:5432/citeframe_dev
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8000:8000'
+    volumes:
+      - ./backend/app:/app/app:ro
+      - originals:/app/originals
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - '127.0.0.1:5173:5173'
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./frontend/src:/app/src:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:5173').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  test-database:
+    profiles: [test]
+    image: pgvector/pgvector:1.0.0-pg16-bookworm@sha256:074426f828739ebf16d1f67451d784117337662be1b699f255346cfbfbb7f281
+    environment:
+      POSTGRES_USER: citeframe_test
+      POSTGRES_PASSWORD: isolated-test-only
+      POSTGRES_DB: citeframe_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U citeframe_test -d citeframe_test']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  database_data:
+  originals:
