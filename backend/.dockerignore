@@ -1,0 +1,7 @@
+.private/
+.venv/
+.env*
+tests/
+__pycache__/
+*Engineering_Plan*
+*ERD*

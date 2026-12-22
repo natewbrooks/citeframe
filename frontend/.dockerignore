@@ -1,0 +1,7 @@
+.private/
+node_modules/
+dist/
+.env*
+tests/
+*Engineering_Plan*
+*ERD*
