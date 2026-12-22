@@ -1,7 +1,7 @@
 # Database
 
-PostgreSQL separates identity, evidence, facts and chat. The first two migrations implement identity, workspaces, documents and
-source fragments; canonical facts and chat tables below remain planned. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
+PostgreSQL separates identity, evidence, facts and chat. The first three migrations implement identity, workspaces, documents, source
+fragments and canonical facts; chat tables below remain planned. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
 
 | Entities | Responsibility and relationships |
 | --- | --- |
