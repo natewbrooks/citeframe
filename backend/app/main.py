@@ -10,6 +10,7 @@ from app.documents import get_engine
 from app.documents import router as documents_router
 from app.errors import install_error_handlers
 from app.indexing import router as indexing_router
+from app.personal import router as personal_router
 from app.queries import effective_as_of
 from app.queries import router as queries_router
 from app.ratelimit import RateLimiter
@@ -36,6 +37,7 @@ def create_app(settings: Settings) -> FastAPI:
     application.include_router(queries_router)
     application.include_router(indexing_router)
     application.include_router(sessions_router)
+    application.include_router(personal_router)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:

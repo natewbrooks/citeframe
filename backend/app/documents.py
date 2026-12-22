@@ -87,6 +87,56 @@ def find_document(engine: Engine, document_id: UUID, admin: bool):
     return doc
 
 
+def fragment_page(
+    engine: Engine, settings: Settings, doc, limit: int | None, offset: int
+) -> dict:
+    """One page of a ready document's fragments, 409 until it is ready."""
+    limit, offset = page_bounds(settings, limit, offset)
+    if doc.status != "ready":
+        raise ApiError(409, "not_ready", "Document has no fragments yet")
+    where = SourceFragment.document_id == doc.id
+    with engine.connect() as connection:
+        total = connection.execute(
+            sa.select(sa.func.count()).select_from(SourceFragment).where(where)
+        ).scalar_one()
+        rows = connection.execute(
+            sa.select(SourceFragment)
+            .where(where)
+            .order_by(SourceFragment.ordinal)
+            .limit(limit)
+            .offset(offset)
+        ).all()
+    items = [
+        {
+            "id": str(r.id),
+            "ordinal": r.ordinal,
+            "kind": r.kind,
+            "locator": r.locator,
+            "content": r.content,
+        }
+        for r in rows
+    ]
+    return {"items": items, "total": total}
+
+
+def send_original(
+    request: Request, engine: Engine, store: ObjectStore, doc
+) -> Response:
+    """Verified bytes only. A confirmed loss marks the document failed (409)."""
+    if doc.object_state != "stored":
+        raise ApiError(409, "wrong_state", "Original is not confirmed stored")
+    try:
+        with workspace_operation(
+            engine,
+            doc.workspace_id,
+            request.app.state.settings.max_concurrent_operations,
+        ) as operation:
+            data = read_original(operation, store, doc)
+    except OperationBusy:
+        raise ApiError(409, "operation_busy", "Another operation is running") from None
+    return Response(data, headers=attachment_headers(doc.filename))
+
+
 @router.get("/documents")
 def list_documents(
     request: Request,
@@ -137,33 +187,8 @@ def get_fragments(
     admin: bool = Depends(curated_reader),
     engine: Engine = Depends(get_engine),
 ) -> dict:
-    limit, offset = page_bounds(request.app.state.settings, limit, offset)
     doc = find_document(engine, document_id, admin)
-    if doc.status != "ready":
-        raise ApiError(409, "not_ready", "Document has no fragments yet")
-    where = SourceFragment.document_id == document_id
-    with engine.connect() as connection:
-        total = connection.execute(
-            sa.select(sa.func.count()).select_from(SourceFragment).where(where)
-        ).scalar_one()
-        rows = connection.execute(
-            sa.select(SourceFragment)
-            .where(where)
-            .order_by(SourceFragment.ordinal)
-            .limit(limit)
-            .offset(offset)
-        ).all()
-    items = [
-        {
-            "id": str(r.id),
-            "ordinal": r.ordinal,
-            "kind": r.kind,
-            "locator": r.locator,
-            "content": r.content,
-        }
-        for r in rows
-    ]
-    return {"items": items, "total": total}
+    return fragment_page(engine, request.app.state.settings, doc, limit, offset)
 
 
 @router.get("/documents/{document_id}/download", dependencies=[Depends(require_admin)])
@@ -173,20 +198,9 @@ def download_document(
     engine: Engine = Depends(get_engine),
     store: ObjectStore = Depends(get_store),
 ) -> Response:
-    """Verified bytes only. A confirmed loss marks the document failed (409)."""
-    doc = find_document(engine, document_id, True)
-    if doc.object_state != "stored":
-        raise ApiError(409, "wrong_state", "Original is not confirmed stored")
-    try:
-        with workspace_operation(
-            engine,
-            doc.workspace_id,
-            request.app.state.settings.max_concurrent_operations,
-        ) as operation:
-            data = read_original(operation, store, doc)
-    except OperationBusy:
-        raise ApiError(409, "operation_busy", "Another operation is running") from None
-    return Response(data, headers=attachment_headers(doc.filename))
+    return send_original(
+        request, engine, store, find_document(engine, document_id, True)
+    )
 
 
 @router.post("/documents", dependencies=[Depends(require_admin)])
