@@ -1,0 +1,194 @@
+[
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/assets",
+    "protection": null
+  },
+  {
+    "access": "public",
+    "method": "GET",
+    "path": "/api/v1/capabilities",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/demo/examples",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/documents",
+    "protection": null
+  },
+  {
+    "access": "admin",
+    "method": "POST",
+    "path": "/api/v1/documents",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/documents/{document_id}",
+    "protection": null
+  },
+  {
+    "access": "admin",
+    "method": "GET",
+    "path": "/api/v1/documents/{document_id}/download",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/documents/{document_id}/fragments",
+    "protection": null
+  },
+  {
+    "access": "admin",
+    "method": "POST",
+    "path": "/api/v1/documents/{document_id}/index",
+    "protection": null
+  },
+  {
+    "access": "admin",
+    "method": "POST",
+    "path": "/api/v1/documents/{document_id}/retry",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/evidence/{fragment_id}",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/findings",
+    "protection": null
+  },
+  {
+    "access": "public",
+    "method": "GET",
+    "path": "/api/v1/health/live",
+    "protection": null
+  },
+  {
+    "access": "public",
+    "method": "GET",
+    "path": "/api/v1/health/ready",
+    "protection": null
+  },
+  {
+    "access": "public_curated",
+    "method": "GET",
+    "path": "/api/v1/overview",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/chat/sessions",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "POST",
+    "path": "/api/v1/personal/chat/sessions",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "DELETE",
+    "path": "/api/v1/personal/chat/sessions/{session_id}",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/chat/sessions/{session_id}/messages",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "POST",
+    "path": "/api/v1/personal/chat/sessions/{session_id}/messages",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/documents",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "POST",
+    "path": "/api/v1/personal/documents",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "DELETE",
+    "path": "/api/v1/personal/documents/{document_id}",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/documents/{document_id}",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/documents/{document_id}/download",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/documents/{document_id}/fragments",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "POST",
+    "path": "/api/v1/personal/documents/{document_id}/index",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "POST",
+    "path": "/api/v1/personal/documents/{document_id}/retry",
+    "protection": "csrf"
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/evidence/{fragment_id}",
+    "protection": null
+  },
+  {
+    "access": "visitor",
+    "method": "GET",
+    "path": "/api/v1/personal/quota",
+    "protection": null
+  },
+  {
+    "access": "public",
+    "method": "GET",
+    "path": "/api/v1/session",
+    "protection": null
+  },
+  {
+    "access": "public",
+    "method": "POST",
+    "path": "/api/v1/session",
+    "protection": "origin"
+  }
+]

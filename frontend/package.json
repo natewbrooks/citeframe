@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration"
+    "test:integration": "vitest run tests/integration",
+    "api:types": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts",
+    "api:check": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts --check"
   },
   "dependencies": {
     "react": "19.2.0",
@@ -21,6 +23,7 @@
     "@types/react-dom": "19.2.3",
     "jsdom": "27.4.0",
     "msw": "3.0.13",
+    "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vitest": "5.1.2"

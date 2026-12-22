@@ -19,6 +19,7 @@ from app.documents import get_engine, get_store
 from app.errors import ApiError
 from app.models import AuthSession, Document, User, Workspace
 from app.region import region_blocked
+from app.schemas import SessionBody
 from app.security import client_address
 from app.settings import Settings
 from app.storage import ObjectStore
@@ -140,7 +141,7 @@ def session_body(
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_enabled)])
 
 
-@router.get("/session")
+@router.get("/session", response_model=SessionBody)
 def read_session(
     request: Request,
     visitor: Visitor | None = Depends(get_visitor),
@@ -157,7 +158,9 @@ def read_session(
     return session_body(settings, token, expires_at)
 
 
-@router.post("/session", dependencies=[Depends(require_origin)])
+@router.post(
+    "/session", dependencies=[Depends(require_origin)], response_model=SessionBody
+)
 def create_session(
     body: SessionRequest,
     request: Request,

@@ -70,3 +70,14 @@ file IDs (404 for any foreign, expired, deleting or unready file, empty means ev
 file), the permit and workspace lock (409 `operation_busy`), the sequence (409) and the daily AI
 budget (429), and only then calls the provider. A provider failure stores no turn and the
 charge is not refunded. Message text is never logged.
+
+## Contract and typed client
+
+`make api-contract` exports `docs/openapi.json` and `docs/api-routes.json` (method, path,
+access, and CSRF or Origin protection for every route) from `backend/app/contract.py`, then
+generates `frontend/src/api/schema.d.ts` with `openapi-typescript`. `make api-check` fails when
+any of the three is stale, and runs in `make check` and CI. Response models in
+`backend/app/schemas.py` cover capabilities, session, quota, personal document lists and the
+error body, and every router documents the error body as the default response. Other routes
+stay untyped JSON until their screens need them. Add a response model with the route that
+needs it, then regenerate.

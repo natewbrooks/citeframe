@@ -22,6 +22,7 @@ from app.policies.deployment_policy import (
     seconds_until_reset,
 )
 from app.queries import evidence_body
+from app.schemas import OwnedDocumentList, Quota
 from app.security import client_address
 from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
 from app.storage import ObjectStore
@@ -52,7 +53,7 @@ def visible_document(engine: Engine, visitor: Visitor, document_id: UUID):
     return doc
 
 
-@router.get("/quota")
+@router.get("/quota", response_model=Quota)
 def get_quota(
     request: Request,
     visitor: Visitor = Depends(require_visitor),
@@ -89,7 +90,9 @@ def owned_body(settings, doc) -> dict:
     }
 
 
-@router.get("/documents")
+@router.get(
+    "/documents", response_model=OwnedDocumentList, response_model_exclude_unset=True
+)
 def list_documents(
     request: Request,
     visitor: Visitor = Depends(require_visitor),
