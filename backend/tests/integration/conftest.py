@@ -5,20 +5,11 @@ from pathlib import Path
 
 import psycopg
 import pytest
-import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 from app.database import create_database_engine
-from app.models import (
-    Asset,
-    AssetNetwork,
-    Document,
-    Finding,
-    PolicyRule,
-    SourceFragment,
-)
 from app.settings import load_settings
-from tests.database import validate_test_database_url
+from tests.database import validate_test_database_url, wipe_curated
 
 
 @pytest.fixture(scope="session")
@@ -50,16 +41,8 @@ def database_connection(database_url, migrated_database):
             connection.rollback()
 
 
-FACT_TABLES = (Finding, AssetNetwork, PolicyRule, Asset, SourceFragment, Document)
-
-
 @pytest.fixture
 def clean_curated(migrated_database):
-    def wipe():
-        with migrated_database.begin() as connection:
-            for table in FACT_TABLES:
-                connection.execute(sa.delete(table))
-
-    wipe()
+    wipe_curated(migrated_database)
     yield
-    wipe()
+    wipe_curated(migrated_database)

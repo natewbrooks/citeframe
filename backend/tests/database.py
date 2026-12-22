@@ -1,6 +1,23 @@
 """Guard the disposable integration database target before connecting."""
 
+import sqlalchemy as sa
+from app.models import (
+    Asset,
+    AssetNetwork,
+    Document,
+    Finding,
+    PolicyRule,
+    SourceFragment,
+)
 from psycopg.conninfo import conninfo_to_dict
+
+FACT_TABLES = (Finding, AssetNetwork, PolicyRule, Asset, SourceFragment, Document)
+
+
+def wipe_curated(engine) -> None:
+    with engine.begin() as connection:
+        for table in FACT_TABLES:
+            connection.execute(sa.delete(table))
 
 
 def validate_test_database_url(database_url: str) -> str:
