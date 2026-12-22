@@ -99,7 +99,8 @@ def admit_upload(
 ) -> UUID | None:
     """Charge the upload attempt, then return a duplicate's ID or enforce the cap.
 
-    None means a new row may be reserved. The charge stays on duplicate or full.
+    None means a new row may be reserved. The charge stays on a duplicate. A full
+    workspace raises, which rolls the charge back with the caller's transaction.
     """
     reserve_usage(connection, settings, user_id, "upload", today)
     existing = connection.execute(

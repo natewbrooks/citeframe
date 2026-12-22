@@ -81,6 +81,13 @@ def env(database_url, migrated_database, tmp_path):
     return migrated_database, settings, workspace, sample, own
 
 
+def owner(engine, workspace):
+    with engine.connect() as connection:
+        return connection.execute(
+            sa.select(Workspace.owner_user_id).where(Workspace.id == workspace)
+        ).scalar_one()
+
+
 def ask(env, session, text, expected, requested=(), reply=None, settings=None):
     engine, default, workspace, sample, own = env
     cited = [own[1]] if requested else [sample[1], own[1]]
@@ -93,6 +100,7 @@ def ask(env, session, text, expected, requested=(), reply=None, settings=None):
         Query(unit(0)),
         generator,
         workspace,
+        owner(engine, workspace),
         session,
         text,
         list(requested),

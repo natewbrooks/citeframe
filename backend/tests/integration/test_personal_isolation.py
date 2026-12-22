@@ -242,19 +242,10 @@ def test_same_file_may_exist_in_two_workspaces(env):
     add_document(env, second)
 
 
-def test_chat_and_quota_writes_are_not_mounted(env):
+def test_quota_writes_are_not_mounted(env):
     _, _, _, visitor = env
-    client, workspace = visitor()
-    document, _ = add_document(env, workspace)
-    base = "/api/v1/personal"
-    attempts = [
-        ("get", f"{base}/chat/sessions"),
-        ("post", f"{base}/chat/sessions"),
-        ("post", f"{base}/chat/sessions/{document}/messages"),
-        ("post", f"{base}/quota"),
-    ]
-    for method, path in attempts:
-        assert getattr(client, method)(path).status_code in (404, 405)
+    client, _ = visitor()
+    assert client.post("/api/v1/personal/quota").status_code in (404, 405)
 
 
 def test_curated_routes_ignore_personal_files(env):
