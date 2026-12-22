@@ -5,15 +5,18 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.constants import RATE_LIMIT_WINDOW_SECONDS
 from app.documents import get_engine
 from app.documents import router as documents_router
 from app.errors import install_error_handlers
 from app.indexing import router as indexing_router
 from app.queries import effective_as_of
 from app.queries import router as queries_router
+from app.ratelimit import RateLimiter
 from app.readiness import schema_is_ready
 from app.security import SecurityMiddleware, reject_unsafe_text
 from app.seed import verify_fixtures
+from app.sessions import router as sessions_router
 from app.settings import Settings, load_settings
 
 
@@ -25,10 +28,14 @@ def create_app(settings: Settings) -> FastAPI:
     application.add_middleware(
         SecurityMiddleware, max_request_bytes=settings.max_request_bytes
     )
+    application.state.session_limiter = RateLimiter(
+        settings.per_client_hourly_sessions, RATE_LIMIT_WINDOW_SECONDS
+    )
     install_error_handlers(application)
     application.include_router(documents_router)
     application.include_router(queries_router)
     application.include_router(indexing_router)
+    application.include_router(sessions_router)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:

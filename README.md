@@ -16,6 +16,7 @@ stops the local stack. See [local deployment](docs/deployment.md).
 
 - [Architecture](docs/architecture.md)
 - [Database](docs/db.md)
+- [Visitor sessions](docs/auth.md)
 - [Configuration](docs/config.md) and [demo boundaries](docs/demo.md)
 - [Input and output contracts](docs/contracts.md)
 

@@ -16,6 +16,7 @@ dependencies = [
     "pyyaml==6.0.3",
     "sqlalchemy==2.0.59",
     "uvicorn==0.58.0",
+    "maxminddb==3.3.0",
 ]
 
 [dependency-groups]

@@ -12,8 +12,8 @@ Responses are `Cache-Control: no-store` unless a public route sets its own heade
 `backend/app/security.py` bounds request bodies at `MAX_REQUEST_BYTES` (413) from
 `Content-Length` and while streaming, before any framework spooling. Query strings
 and JSON bodies containing U+0000 or unpaired surrogates return 422. Form fields
-are checked in multipart bodies too. Run the server with uvicorn
-`--forwarded-allow-ips` set from `TRUSTED_PROXY_HOSTS` to trust proxy headers.
+are checked in multipart bodies too. `X-Forwarded-For` is read only when the
+connecting peer is listed in `TRUSTED_PROXY_HOSTS` (see [auth](auth.md)).
 
 Document routes (`backend/app/documents.py`): `GET /documents`, `/documents/{id}` and
 `/documents/{id}/fragments` return ready curated records to anyone when

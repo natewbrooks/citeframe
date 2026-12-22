@@ -31,6 +31,23 @@ NO_EVIDENCE_TEXT = (
     "Try Summarize or include more files."
 )
 
+# Visitor session cookie (host-only via the prefix) and CSRF header.
+SESSION_COOKIE_NAME = "__Host-citeframe_session"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+RATE_LIMIT_WINDOW_SECONDS = 3_600
+# Bundled CC0 IP-to-country file (sapics/ip-location-db geo-whois-asn-country).
+COUNTRY_DATABASE_PATH = Path(__file__).parent / "data" / "ip-country.mmdb"
+REGION_COUNTRIES = MappingProxyType(
+    {
+        "EEA": (
+            "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO "
+            "SK SI ES SE IS LI NO"
+        ).split(),
+        "UK": ["GB"],
+        "CH": ["CH"],
+    }
+)
+
 # Distinct advisory lock key namespaces (int4).
 WORKSPACE_LOCK_NAMESPACE = 1
 PERMIT_LOCK_NAMESPACE = 2
