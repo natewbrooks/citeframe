@@ -1,18 +1,24 @@
 """Strict parsers for the curated sample files. The kind is known, never sniffed."""
 
+import datetime
 import io
 import json
+import re
 import resource
 import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from app.constants import (
+    DISCOVERY_DATES,
     ENVIRONMENTS,
+    FINDING_FIELDS,
     INVENTORY_HEADERS,
     INVENTORY_SHEET,
     KEY_PATTERNS,
     NETWORK_ATTRIBUTES,
+    SEVERITIES,
+    STATUSES,
     TEXT_LIMITS,
 )
 from app.parsers import (
@@ -25,7 +31,7 @@ from app.parsers import (
     read_sheet,
     run_child,
 )
-from app.security import clean_text
+from app.security import clean_text, contains_unsafe_text
 from app.settings import Settings
 
 
@@ -59,12 +65,15 @@ def clean_field(value, field: str, locator: str, allowed=None) -> str:
     return text
 
 
-def unique(records: list[dict], key: str, locators: list[str]) -> None:
+def unique(records: list[dict], keys: tuple[str, ...], locators: list[str]) -> None:
     seen = set()
     for record, locator in zip(records, locators):
-        if record[key] in seen:
-            raise ParseError("duplicate_record", f"{locator}: duplicate {key}")
-        seen.add(record[key])
+        value = tuple(record[key] for key in keys)
+        if value in seen:
+            raise ParseError(
+                "duplicate_record", f"{locator}: duplicate {'/'.join(keys)}"
+            )
+        seen.add(value)
 
 
 def parse_inventory(data: bytes, limits: dict[str, int]) -> Curated:
@@ -118,7 +127,7 @@ def parse_inventory(data: bytes, limits: dict[str, int]) -> Curated:
         fragments.append(
             Fragment("inventory_row", locator, " | ".join(record.values()))
         )
-    unique(records, "hostname", locators)
+    unique(records, ("hostname",), locators)
     if not records:
         raise ParseError("empty", "File has no records")
     return Curated(records, fragments)
@@ -153,15 +162,78 @@ def parse_network(data: bytes, limits: dict[str, int]) -> Curated:
         locators.append(locator)
         content = f"{record['hostname']} | {record['segment']} | {flag}"
         fragments.append(Fragment("network_row", locator, content))
-    unique(records, "hostname", locators)
+    unique(records, ("hostname",), locators)
     if not records:
         raise ParseError("empty", "File has no records")
+    return Curated(records, fragments)
+
+
+def reject_duplicates(pairs: list[tuple[str, object]]) -> dict:
+    keys = [key for key, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ParseError("duplicate_key", "JSON object has a duplicate name")
+    return dict(pairs)
+
+
+def reject_constant(name: str):
+    raise ParseError("invalid_file", "JSON numbers must be finite")
+
+
+def parse_findings(data: bytes, limits: dict[str, int]) -> Curated:
+    """Array of finding objects with exact keys, ISO dates and known enums."""
+    if len(data) > limits["max_decompressed_bytes"]:
+        raise ParseError("too_large", "File is larger than allowed")
+    try:
+        items = json.loads(
+            data.decode("utf-8-sig"),
+            object_pairs_hook=reject_duplicates,
+            parse_constant=reject_constant,
+        )
+    except (ValueError, RecursionError):
+        raise ParseError("invalid_file", "File could not be read") from None
+    if not isinstance(items, list):
+        raise ParseError("invalid_schema", "File must be an array of findings")
+    if not items:
+        raise ParseError("empty", "File has no records")
+    if len(items) > limits["max_spreadsheet_rows"]:
+        raise ParseError("too_many_records", "File has more records than allowed")
+    if contains_unsafe_text(items):
+        raise ParseError("invalid_file", "Text contains unsupported characters")
+    records, fragments, locators = [], [], []
+    for index, item in enumerate(items):
+        locator = f"/{index}"
+        if not isinstance(item, dict) or set(item) != set(FINDING_FIELDS):
+            raise invalid(locator, "object")
+        day = item["discovered_on"]
+        if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            raise invalid(locator, "discovered_on")
+        try:
+            discovered = datetime.date.fromisoformat(day)
+        except ValueError:
+            raise invalid(locator, "discovered_on") from None
+        if not DISCOVERY_DATES[0] <= discovered <= DISCOVERY_DATES[1]:
+            raise invalid(locator, "discovered_on")
+        record = {
+            "finding_code": normalize_key(
+                item["finding_code"], "finding_code", locator
+            ),
+            "hostname": normalize_key(item["hostname"], "hostname", locator),
+            "title": clean_field(item["title"], "title", locator),
+            "severity": clean_field(item["severity"], "severity", locator, SEVERITIES),
+            "discovered_on": day,
+            "status": clean_field(item["status"], "status", locator, STATUSES),
+        }
+        records.append(record)
+        locators.append(locator)
+        fragments.append(Fragment("finding_row", locator, " | ".join(record.values())))
+    unique(records, ("hostname", "finding_code"), locators)
     return Curated(records, fragments)
 
 
 PARSERS: dict[str, Callable[[bytes, dict[str, int]], Curated]] = {
     "inventory_xlsx": parse_inventory,
     "network_xml": parse_network,
+    "findings_json": parse_findings,
 }
 
 

@@ -1,5 +1,6 @@
 """Domain contracts and immutable operational defaults, separate from migrations."""
 
+import datetime
 import re
 from types import MappingProxyType
 
@@ -17,6 +18,16 @@ KEY_PATTERNS = MappingProxyType(
         "hostname": re.compile(r"[A-Z0-9][A-Z0-9.-]{0,252}"),
         "finding_code": re.compile(r"[A-Z0-9][A-Z0-9.-]{0,99}"),
     }
+)
+STATUSES = ("open", "resolved")
+DISCOVERY_DATES = (datetime.date(1900, 1, 1), datetime.date(2100, 12, 31))
+FINDING_FIELDS = (
+    "finding_code",
+    "hostname",
+    "title",
+    "severity",
+    "discovered_on",
+    "status",
 )
 TEXT_LIMITS = MappingProxyType({"owner": 200, "os": 200, "segment": 100})
 INVENTORY_SHEET = "Assets"
