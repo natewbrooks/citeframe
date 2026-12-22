@@ -12,6 +12,7 @@ from starlette.requests import Request as StarletteRequest
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.errors import ApiError, error_response
+from app.settings import Settings
 
 logger = logging.getLogger("app")
 
@@ -70,6 +71,18 @@ class SecurityMiddleware:
             response = error_response(StarletteRequest(scope), error)
             await response(scope, receive, send_with_headers)
         logger.info("request_id=%s %s %s", request_id, scope["method"], scope["path"])
+
+
+def client_address(request: Request, settings: Settings) -> str:
+    """Peer address, or the last untrusted `X-Forwarded-For` hop behind a trusted proxy."""
+    peer = request.client.host if request.client else ""
+    trusted = settings.trusted_proxy_hosts
+    if peer not in trusted:
+        return peer
+    hops = request.headers.get("x-forwarded-for", "").split(",")
+    return next(
+        (h for h in map(str.strip, reversed(hops)) if h and h not in trusted), peer
+    )
 
 
 def contains_unsafe_text(value: Any) -> bool:
