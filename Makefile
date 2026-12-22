@@ -1,7 +1,10 @@
-.PHONY: dev stop test-db test-unit test-integration check
+.PHONY: dev stop test-db test-unit test-integration migrate check
 
 dev:
 	docker compose up --build -d --wait database backend frontend
+
+migrate:
+	docker compose exec backend alembic -c /app/alembic.ini upgrade head
 
 stop:
 	docker compose --profile test down

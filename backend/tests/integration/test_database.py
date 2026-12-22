@@ -10,7 +10,7 @@ def test_postgresql_version_and_vector_availability(database_connection):
     version = database_connection.execute("SHOW server_version_num").fetchone()[0]
     assert 160000 <= int(version) < 170000
     available = database_connection.execute(
-        "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'"
+        "SELECT extversion FROM pg_extension WHERE extname = 'vector'"
     ).fetchone()
     assert available == ("1.0.0",)
 

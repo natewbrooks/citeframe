@@ -22,3 +22,7 @@ No model key is needed. No migrations or application tables exist yet.
 References: [FastAPI containers](https://fastapi.tiangolo.com/deployment/docker/),
 [Vite proxy](https://vite.dev/config/server-options.html#server-proxy),
 [pgvector](https://github.com/pgvector/pgvector).
+
+Run `make migrate` after the backend image is rebuilt to apply current Alembic
+migrations. This uses local development credentials; production migration and
+runtime roles are not provisioned yet.

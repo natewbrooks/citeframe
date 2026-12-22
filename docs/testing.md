@@ -10,8 +10,8 @@ Install locked tooling with `uv sync --project backend --frozen` and
 - Frontend integration: `npm --prefix frontend run test:integration`.
 - Coverage: append `--cov=app --cov-report=term-missing` to backend unit tests.
 - Build/type check: `npm --prefix frontend run build`.
-- Python lint: `uv run --project backend --frozen ruff check --isolated --select E4,E7,E9,F,I backend/app backend/tests`.
-- Python format: `uv run --project backend --frozen ruff format --isolated --check backend/app backend/tests`.
+- Python lint: `uv run --project backend --frozen ruff check --isolated --select E4,E7,E9,F,I backend/app backend/tests backend/alembic`.
+- Python format: `uv run --project backend --frozen ruff format --isolated --check backend/app backend/tests backend/alembic`.
 
 Pytest labels tests by unit/integration/live directories and rejects unknown
 markers. An empty required selection fails; Vitest also fails on empty suites.
@@ -23,8 +23,9 @@ environment, then run `python -m unittest discover -s tests -v` there.
 Integration runs in a separate non-root test image against Compose's private
 `test-database`, fixed test-only database/user and disposable tmpfs. Unsafe targets
 are rejected before connection. No developer/production database URL is accepted.
-Transactions roll back per test; temporary object directories use pytest's
-`tmp_path`. Schema reset and migration checks arrive with the migrations.
+The test schema is reset and migrated at session start; transactions roll back
+per test. Temporary object directories use pytest's `tmp_path`. Migration tests
+also exercise the initial downgrade/upgrade and compare current ORM metadata.
 `make stop` removes containers without deleting persistent development volumes.
 
 Provider fakes live only under backend/tests; they record input and return fixed
