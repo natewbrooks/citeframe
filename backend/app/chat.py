@@ -1,0 +1,278 @@
+"""Persistent personal chats: bounded history, ordered turns and cited evidence."""
+
+import datetime
+from uuid import UUID, uuid4
+
+import sqlalchemy as sa
+from sqlalchemy import Connection, Engine
+
+from app.constants import CHARS_PER_TOKEN, HISTORY_SHARE, NEW_CHAT_TITLE
+from app.embeddings import EmbeddingProvider
+from app.errors import ApiError
+from app.generation import GenerationProvider, generate_answer, resolve_documents
+from app.models import ChatSession, Document, Message, MessageEvidence, SourceFragment
+from app.seed import curated_workspace_id
+from app.settings import Settings
+
+
+def _last_sequence(
+    connection: Connection, workspace_id: UUID, session_id: UUID, lock: bool = False
+) -> int:
+    """The session's newest sequence (0 when empty), else 404. `lock` blocks rivals."""
+    query = sa.select(ChatSession.id).where(
+        ChatSession.workspace_id == workspace_id, ChatSession.id == session_id
+    )
+    if connection.execute(query.with_for_update() if lock else query).first() is None:
+        raise ApiError(404, "not_found", "Chat not found")
+    return connection.execute(
+        sa.select(sa.func.coalesce(sa.func.max(Message.sequence), 0)).where(
+            Message.session_id == session_id
+        )
+    ).scalar_one()
+
+
+def _check_turn(settings: Settings, last: int, expected: int) -> None:
+    if last != expected:
+        raise ApiError(
+            409, "stale_sequence", "The chat changed", {"last_sequence": last}
+        )
+    if settings.max_turns_per_session is not None and (
+        last // 2 >= settings.max_turns_per_session
+    ):
+        raise ApiError(409, "turn_limit", "This chat has reached its turn limit")
+
+
+def session_body(row) -> dict:
+    return {
+        "id": str(row.id),
+        "title": row.title,
+        "created_at": row.created_at.isoformat(),
+    }
+
+
+def create_session(
+    engine: Engine, settings: Settings, workspace_id: UUID, title: str | None
+) -> dict:
+    """New empty chat, 409 at the chat limit. The workspace row lock orders racers."""
+    with engine.begin() as connection:
+        connection.execute(
+            sa.text("SELECT 1 FROM workspaces WHERE id=:id FOR UPDATE"),
+            {"id": workspace_id},
+        )
+        count = connection.execute(
+            sa.select(sa.func.count()).where(ChatSession.workspace_id == workspace_id)
+        ).scalar_one()
+        if (
+            settings.max_chat_sessions is not None
+            and count >= settings.max_chat_sessions
+        ):
+            raise ApiError(409, "chat_limit", "Delete a chat to start another")
+        return session_body(
+            connection.execute(
+                sa.insert(ChatSession)
+                .values(
+                    workspace_id=workspace_id,
+                    workspace_kind="personal",
+                    title=title or NEW_CHAT_TITLE,
+                )
+                .returning(ChatSession)
+            ).one()
+        )
+
+
+def list_sessions(engine: Engine, workspace_id: UUID) -> dict:
+    """Newest first."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            sa.select(ChatSession)
+            .where(ChatSession.workspace_id == workspace_id)
+            .order_by(ChatSession.created_at.desc(), ChatSession.id.desc())
+        ).all()
+    return {"items": [session_body(r) for r in rows], "total": len(rows)}
+
+
+def delete_session(engine: Engine, workspace_id: UUID, session_id: UUID) -> None:
+    """Messages and evidence go with it (cascade)."""
+    with engine.begin() as connection:
+        deleted = connection.execute(
+            sa.delete(ChatSession).where(
+                ChatSession.workspace_id == workspace_id, ChatSession.id == session_id
+            )
+        ).rowcount
+    if not deleted:
+        raise ApiError(404, "not_found", "Chat not found")
+
+
+def _message_body(row, citations: list[str]) -> dict:
+    return {
+        "id": str(row.id),
+        "sequence": row.sequence,
+        "role": row.role,
+        "content": row.content,
+        "created_at": row.created_at.isoformat(),
+        "citations": citations,
+        "facts": row.query_context.get("facts", []),
+    }
+
+
+def list_messages(
+    engine: Engine,
+    settings: Settings,
+    workspace_id: UUID,
+    session_id: UUID,
+    after: int,
+    limit: int | None,
+) -> dict:
+    """Messages after sequence `after`, oldest first. `last_sequence` covers the whole chat."""
+    limit = min(
+        limit or settings.pagination_default_count, settings.pagination_max_count
+    )
+    with engine.connect() as connection:
+        last = _last_sequence(connection, workspace_id, session_id)
+        rows = connection.execute(
+            sa.select(Message)
+            .where(Message.session_id == session_id, Message.sequence > after)
+            .order_by(Message.sequence)
+            .limit(limit)
+        ).all()
+        cited: dict[UUID, list[str]] = {}
+        for evidence in connection.execute(
+            sa.select(MessageEvidence.message_id, MessageEvidence.fragment_id)
+            .where(MessageEvidence.message_id.in_([r.id for r in rows]))
+            .order_by(MessageEvidence.citation_order)
+        ):
+            cited.setdefault(evidence.message_id, []).append(str(evidence.fragment_id))
+    return {
+        "items": [_message_body(r, cited.get(r.id, [])) for r in rows],
+        "last_sequence": last,
+    }
+
+
+def _history(
+    connection: Connection, settings: Settings, session_id: UUID, included: set[str]
+) -> list[tuple[str, str]]:
+    """Newest turns within the history budget whose files are all still included.
+
+    A turn is a user and assistant pair, so a turn is sent or dropped as a unit.
+    """
+    rows = connection.execute(
+        sa.select(
+            Message.sequence, Message.role, Message.content, Message.query_context
+        )
+        .where(Message.session_id == session_id)
+        .order_by(Message.sequence.desc())
+    ).all()
+    budget = settings.max_context_tokens * CHARS_PER_TOKEN // HISTORY_SHARE
+    kept: list[tuple[str, str]] = []
+    for assistant, user in zip(rows[0::2], rows[1::2]):
+        text = len(user.content) + len(assistant.content)
+        if not set(user.query_context.get("file_ids", [])) <= included:
+            continue
+        if text > budget:
+            break
+        budget -= text
+        kept[:0] = [("User", user.content), ("Assistant", assistant.content)]
+    return kept
+
+
+def send_message(
+    engine: Engine,
+    settings: Settings,
+    embedder: EmbeddingProvider,
+    generator: GenerationProvider,
+    workspace_id: UUID,
+    session_id: UUID,
+    message: str,
+    requested: list[UUID],
+    expected_last_sequence: int,
+    intent: str | None = None,
+) -> dict:
+    """Answer one message and store the pair, or store nothing.
+
+    The sequence is checked before the provider call and again, under a row lock,
+    at commit. No transaction is open during the provider call.
+    """
+    document_ids = resolve_documents(engine, settings, workspace_id, requested)
+    with engine.connect() as connection:
+        _check_turn(
+            settings,
+            _last_sequence(connection, workspace_id, session_id),
+            expected_last_sequence,
+        )
+        history = _history(
+            connection, settings, session_id, {str(i) for i in document_ids}
+        )
+    answer = generate_answer(
+        engine,
+        settings,
+        embedder,
+        generator,
+        message,
+        document_ids,
+        [workspace_id, curated_workspace_id(engine)],
+        intent,
+        history,
+    )
+    context = {
+        "file_ids": [str(i) for i in document_ids],
+        "intent": answer.intent,
+        "as_of": datetime.datetime.now(datetime.UTC).date().isoformat(),
+    }
+    with engine.begin() as connection:
+        _check_turn(
+            settings,
+            _last_sequence(connection, workspace_id, session_id, lock=True),
+            expected_last_sequence,
+        )
+        ids = uuid4(), uuid4()
+        connection.execute(
+            sa.insert(Message),
+            [
+                dict(
+                    id=ids[0],
+                    workspace_id=workspace_id,
+                    session_id=session_id,
+                    sequence=expected_last_sequence + 1,
+                    role="user",
+                    content=message,
+                    query_context=context,
+                ),
+                dict(
+                    id=ids[1],
+                    workspace_id=workspace_id,
+                    session_id=session_id,
+                    sequence=expected_last_sequence + 2,
+                    role="assistant",
+                    content=answer.text,
+                    query_context=context | {"facts": answer.facts},
+                ),
+            ],
+        )
+        fragments = connection.execute(
+            sa.select(
+                SourceFragment.id, SourceFragment.workspace_id, Document.workspace_kind
+            )
+            .join(Document, SourceFragment.document_id == Document.id)
+            .where(SourceFragment.id.in_([UUID(i) for i in answer.source_ids]))
+        ).all()
+        by_id = {str(f.id): f for f in fragments}
+        if answer.source_ids:
+            connection.execute(
+                sa.insert(MessageEvidence),
+                [
+                    dict(
+                        message_id=ids[1],
+                        fragment_id=UUID(source),
+                        workspace_id=workspace_id,
+                        fragment_workspace_id=by_id[source].workspace_id,
+                        fragment_workspace_kind=by_id[source].workspace_kind,
+                        citation_order=order,
+                    )
+                    for order, source in enumerate(answer.source_ids, 1)
+                ],
+            )
+        row = connection.execute(sa.select(Message).where(Message.id == ids[1])).one()
+    return {
+        "message": _message_body(row, answer.source_ids),
+        "last_sequence": expected_last_sequence + 2,
+    }

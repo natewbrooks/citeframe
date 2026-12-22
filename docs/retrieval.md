@@ -67,3 +67,13 @@ every ID must be in the evidence sent, else 502 `invalid_output`. Facts are retu
 in `Answer.facts`, never parsed from model text. Provider errors map to 429 (`rate_limited`)
 or 503. `GeminiGeneration` uses `generateContent` with the key in `x-goog-api-key` and shares
 `gemini_post` with the embedding adapter. Tests use `FakeGenerationProvider`.
+
+Chats (`backend/app/chat.py`): a personal workspace owns `chat_sessions` (limit
+`MAX_CHAT_SESSIONS`, 409 `chat_limit`) and ordered `messages` (limit `MAX_TURNS_PER_SESSION`,
+409 `turn_limit`). `send_message` takes `expected_last_sequence`, checks it before the provider
+call and again under a session row lock at commit (409 `stale_sequence`), and stores the user
+and assistant pair with its `message_evidence` in one transaction, or nothing. No transaction is
+open during the provider call. Each message's `query_context` records `file_ids`, `intent` and
+`as_of`, and the assistant's also the `facts` rows. Earlier turns are sent as context only when
+every file they used is still included, newest first within a quarter of the context budget.
+Messages are listed after a sequence with `last_sequence` for the whole chat.
