@@ -1,4 +1,4 @@
-"""ObjectStore protocol and local-disk adapter for original files."""
+"""ObjectStore protocol with local-disk and S3-compatible adapters."""
 
 import os
 import re
@@ -6,8 +6,12 @@ import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import quote
+
+import boto3
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
 from app.settings import Settings
 
@@ -121,7 +125,103 @@ class LocalObjectStore:
         return ObjectPage(page, page[-1] if len(keys) > limit else None)
 
 
+class S3ObjectStore:
+    """S3-compatible adapter. Bounded timeouts and retries, path-style addressing."""
+
+    MAX_LIST_LIMIT = 1000
+    ABSENT_CODES = {"404", "NoSuchKey", "NotFound"}
+
+    def __init__(self, settings: Settings, transport: Any = None) -> None:
+        """`transport` is a test hook that may register botocore event handlers."""
+        self.bucket = settings.s3_bucket
+        self.client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint,
+            region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key.get_secret_value(),
+            aws_secret_access_key=settings.s3_secret_key.get_secret_value(),
+            config=Config(
+                connect_timeout=settings.storage_timeout_seconds,
+                read_timeout=settings.storage_timeout_seconds,
+                retries={
+                    "mode": "standard",
+                    "total_max_attempts": settings.storage_max_retries + 1,
+                },
+                s3={"addressing_style": "path"},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        )
+        if transport is not None:
+            transport(self.client)
+
+    @staticmethod
+    def _key(key: str) -> str:
+        if not KEY_PATTERN.fullmatch(key):
+            raise ValueError("Invalid object key")
+        return key
+
+    def _is_absent(self, error: ClientError) -> bool:
+        return str(error.response.get("Error", {}).get("Code")) in self.ABSENT_CODES
+
+    def put(self, key: str, data: bytes) -> None:
+        try:
+            self.client.put_object(Bucket=self.bucket, Key=self._key(key), Body=data)
+        except (BotoCoreError, ClientError) as error:
+            raise StorageUnavailable from error
+
+    def get(self, key: str) -> bytes:
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=self._key(key))
+            return response["Body"].read()
+        except ClientError as error:
+            if self._is_absent(error):
+                raise ObjectNotFound from error
+            raise StorageUnavailable from error
+        except (BotoCoreError, OSError) as error:
+            raise StorageUnavailable from error
+
+    def head(self, key: str) -> int | None:
+        try:
+            response = self.client.head_object(Bucket=self.bucket, Key=self._key(key))
+            return response["ContentLength"]
+        except ClientError as error:
+            if self._is_absent(error):
+                return None
+            raise StorageUnavailable from error
+        except BotoCoreError as error:
+            raise StorageUnavailable from error
+
+    def delete(self, key: str) -> bool:
+        """S3 deletes are idempotent, so presence is probed first."""
+        if self.head(key) is None:
+            return False
+        try:
+            self.client.delete_object(Bucket=self.bucket, Key=self._key(key))
+        except (BotoCoreError, ClientError) as error:
+            raise StorageUnavailable from error
+        return True
+
+    def list(self, prefix: str, cursor: str | None, limit: int) -> ObjectPage:
+        """Keys under `prefix` in sorted order, strictly after `cursor`."""
+        if not PREFIX_PATTERN.fullmatch(prefix):
+            raise ValueError("Invalid object prefix")
+        if not 0 < limit <= self.MAX_LIST_LIMIT:
+            raise ValueError("Invalid list limit")
+        try:
+            response = self.client.list_objects_v2(
+                Bucket=self.bucket,
+                Prefix=prefix,
+                MaxKeys=limit,
+                StartAfter=cursor or "",
+            )
+        except (BotoCoreError, ClientError) as error:
+            raise StorageUnavailable from error
+        keys = [item["Key"] for item in response.get("Contents", [])]
+        return ObjectPage(keys, keys[-1] if response.get("IsTruncated") else None)
+
+
 def build_object_store(settings: Settings) -> ObjectStore:
-    if settings.storage_backend != "local":
-        raise NotImplementedError("S3 adapter is added separately")
+    if settings.storage_backend == "s3":
+        return S3ObjectStore(settings)
     return LocalObjectStore(Path(settings.local_storage_path))
