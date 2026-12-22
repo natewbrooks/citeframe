@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.chat import router as chat_router
 from app.cleanup import cleanup_loop
 from app.constants import RATE_LIMIT_WINDOW_SECONDS
+from app.demo import router as demo_router
 from app.documents import get_engine
 from app.documents import router as documents_router
 from app.errors import install_error_handlers
@@ -62,6 +63,7 @@ def create_app(settings: Settings) -> FastAPI:
     install_error_handlers(application)
     application.include_router(documents_router)
     application.include_router(queries_router)
+    application.include_router(demo_router)
     application.include_router(indexing_router)
     application.include_router(sessions_router)
     application.include_router(personal_router)
