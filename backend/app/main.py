@@ -1,16 +1,24 @@
-"""Process liveness and database schema readiness."""
+"""Process liveness, database readiness and public capabilities."""
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
+from app.errors import install_error_handlers
 from app.readiness import schema_is_ready
+from app.security import SecurityMiddleware, reject_unsafe_text
 from app.settings import Settings, load_settings
 
 
 def create_app(settings: Settings) -> FastAPI:
-    application = FastAPI(title="Citeframe", version="0.1.0")
+    application = FastAPI(
+        title="Citeframe", version="0.1.0", dependencies=[Depends(reject_unsafe_text)]
+    )
     application.state.settings = settings
+    application.add_middleware(
+        SecurityMiddleware, max_request_bytes=settings.max_request_bytes
+    )
+    install_error_handlers(application)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:
@@ -31,6 +39,23 @@ def create_app(settings: Settings) -> FastAPI:
         if not ready:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ready"})
+
+    @application.get("/api/v1/capabilities")
+    def get_capabilities() -> dict[str, object]:
+        return {
+            "deployment_mode": settings.app_mode,
+            "is_demo": settings.app_mode == "demo",
+            "visitor_workspaces_enabled": settings.visitor_workspaces_available,
+            "live_ai_enabled": settings.live_ai_enabled,
+            "public_curated_enabled": settings.public_curated_enabled,
+            "admin_api_enabled": settings.admin_enabled,
+            "current_consent_version": settings.current_consent_version,
+            "consent_notice": settings.consent_notice,
+            "max_upload_bytes": settings.max_upload_bytes,
+            "max_pdf_pages": settings.max_pdf_pages,
+            "document_retention_hours": settings.document_retention_hours,
+            "max_documents_per_user": settings.max_documents_per_user,
+        }
 
     return application
 
