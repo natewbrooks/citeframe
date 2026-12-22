@@ -27,6 +27,8 @@ SUMMARIZE_PHRASES = (
     "overview",
 )
 NEW_CHAT_TITLE = "New chat"
+MAX_MESSAGE_CHARS = 16_000
+MAX_REQUESTED_FILES = 100
 # Earlier turns get at most this share of the context text budget.
 HISTORY_SHARE = 4
 NO_EVIDENCE_TEXT = (

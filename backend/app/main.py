@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.chat import router as chat_router
 from app.cleanup import cleanup_loop
 from app.constants import RATE_LIMIT_WINDOW_SECONDS
 from app.documents import get_engine
@@ -52,12 +53,16 @@ def create_app(settings: Settings) -> FastAPI:
     application.state.session_limiter = RateLimiter(
         settings.per_client_hourly_sessions, RATE_LIMIT_WINDOW_SECONDS
     )
+    application.state.ai_limiter = RateLimiter(
+        settings.per_client_hourly_ai_jobs, RATE_LIMIT_WINDOW_SECONDS
+    )
     install_error_handlers(application)
     application.include_router(documents_router)
     application.include_router(queries_router)
     application.include_router(indexing_router)
     application.include_router(sessions_router)
     application.include_router(personal_router)
+    application.include_router(chat_router)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:

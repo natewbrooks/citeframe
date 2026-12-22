@@ -50,3 +50,13 @@ findings with `discovered_on <= as_of`, and return the effective `as_of`. `overd
 means known not overdue. Missing network or policy is null. Each row has `sources`
 fragment IDs that resolve through `/evidence`. The default `as_of` is the fixture
 manifest date when `DEMO_FIXTURES_ENABLED`, else the UTC date, also in `/capabilities`.
+
+Chat routes (`backend/app/chat.py`, visitor cookie, under `/personal/chat`): `POST` and `GET
+/sessions`, `DELETE /sessions/{id}`, `GET /sessions/{id}/messages?after=&limit=` and `POST
+/sessions/{id}/messages` (`message`, `consent_version`, `expected_last_sequence`, optional
+`file_ids` and `intent`). Changes need Origin and CSRF. A send checks, in order: body size (422),
+consent (409), live AI (503), the per-client hourly limit `PER_CLIENT_HOURLY_AI_JOBS` (429), the
+file IDs (404 for any foreign, expired, deleting or unready file, empty means every eligible
+file), the permit and workspace lock (409 `operation_busy`), the sequence (409) and the daily AI
+budget (429), and only then calls the provider. A provider failure stores no turn and the
+charge is not refunded. Message text is never logged.

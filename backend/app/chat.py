@@ -1,18 +1,39 @@
 """Persistent personal chats: bounded history, ordered turns and cited evidence."""
 
 import datetime
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, Engine
 
-from app.constants import CHARS_PER_TOKEN, HISTORY_SHARE, NEW_CHAT_TITLE
+from app.constants import (
+    CHARS_PER_TOKEN,
+    HISTORY_SHARE,
+    MAX_MESSAGE_CHARS,
+    MAX_REQUESTED_FILES,
+    NEW_CHAT_TITLE,
+)
+from app.documents import get_engine
 from app.embeddings import EmbeddingProvider
 from app.errors import ApiError
-from app.generation import GenerationProvider, generate_answer, resolve_documents
+from app.generation import (
+    GenerationProvider,
+    build_generation_provider,
+    generate_answer,
+    resolve_documents,
+)
+from app.indexing import get_embedder
+from app.ingestion import _busy
 from app.models import ChatSession, Document, Message, MessageEvidence, SourceFragment
+from app.policies.deployment_policy import reserve_usage
+from app.security import client_address
 from app.seed import curated_workspace_id
+from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
 from app.settings import Settings
+from app.workflow import OperationBusy, workspace_operation
 
 
 def _last_sequence(
@@ -181,6 +202,45 @@ def send_message(
     embedder: EmbeddingProvider,
     generator: GenerationProvider,
     workspace_id: UUID,
+    user_id: UUID,
+    session_id: UUID,
+    message: str,
+    requested: list[UUID],
+    expected_last_sequence: int,
+    intent: str | None = None,
+) -> dict:
+    """Permit and workspace lock, then one charged turn. 409 when another operation runs.
+
+    The lock also keeps a file from being deleted or expired mid-turn.
+    """
+    try:
+        with workspace_operation(
+            engine, workspace_id, settings.max_concurrent_operations
+        ):
+            return _answer_turn(
+                engine,
+                settings,
+                embedder,
+                generator,
+                workspace_id,
+                user_id,
+                session_id,
+                message,
+                requested,
+                expected_last_sequence,
+                intent,
+            )
+    except OperationBusy:
+        raise _busy() from None
+
+
+def _answer_turn(
+    engine: Engine,
+    settings: Settings,
+    embedder: EmbeddingProvider,
+    generator: GenerationProvider,
+    workspace_id: UUID,
+    user_id: UUID,
     session_id: UUID,
     message: str,
     requested: list[UUID],
@@ -190,10 +250,11 @@ def send_message(
     """Answer one message and store the pair, or store nothing.
 
     The sequence is checked before the provider call and again, under a row lock,
-    at commit. No transaction is open during the provider call.
+    at commit. One daily AI attempt is charged after the first check and before the
+    call, and is not refunded. No transaction is open during the provider call.
     """
     document_ids = resolve_documents(engine, settings, workspace_id, requested)
-    with engine.connect() as connection:
+    with engine.begin() as connection:
         _check_turn(
             settings,
             _last_sequence(connection, workspace_id, session_id),
@@ -202,6 +263,7 @@ def send_message(
         history = _history(
             connection, settings, session_id, {str(i) for i in document_ids}
         )
+        reserve_usage(connection, settings, user_id, "ai")
     answer = generate_answer(
         engine,
         settings,
@@ -276,3 +338,119 @@ def send_message(
         "message": _message_body(row, answer.source_ids),
         "last_sequence": expected_last_sequence + 2,
     }
+
+
+router = APIRouter(
+    prefix="/api/v1/personal/chat", dependencies=[Depends(require_enabled)]
+)
+
+
+class SessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str | None = Field(None, min_length=1, max_length=200)
+
+
+class MessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_CHARS
+        ),
+    ]
+    consent_version: str
+    expected_last_sequence: int = Field(ge=0)
+    file_ids: list[UUID] = Field([], max_length=MAX_REQUESTED_FILES)
+    intent: Literal["question", "summarize"] | None = None
+
+
+def get_generator(request: Request) -> GenerationProvider:
+    state = request.app.state
+    if not hasattr(state, "generator"):
+        state.generator = build_generation_provider(state.settings)
+    if state.generator is None:
+        raise ApiError(503, "ai_unavailable", "Generation model is not configured")
+    return state.generator
+
+
+@router.post("/sessions", status_code=201)
+def create_session_route(
+    body: SessionRequest,
+    request: Request,
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+) -> dict:
+    return create_session(
+        engine, request.app.state.settings, visitor.workspace_id, body.title
+    )
+
+
+@router.get("/sessions")
+def list_sessions_route(
+    visitor: Visitor = Depends(require_visitor),
+    engine: Engine = Depends(get_engine),
+) -> dict:
+    return list_sessions(engine, visitor.workspace_id)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def delete_session_route(
+    session_id: UUID,
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+) -> Response:
+    delete_session(engine, visitor.workspace_id, session_id)
+    return Response(status_code=204)
+
+
+@router.get("/sessions/{session_id}/messages")
+def list_messages_route(
+    session_id: UUID,
+    request: Request,
+    after: int = Query(0, ge=0),
+    limit: int | None = Query(None, ge=1),
+    visitor: Visitor = Depends(require_visitor),
+    engine: Engine = Depends(get_engine),
+) -> dict:
+    return list_messages(
+        engine,
+        request.app.state.settings,
+        visitor.workspace_id,
+        session_id,
+        after,
+        limit,
+    )
+
+
+@router.post("/sessions/{session_id}/messages")
+def send_message_route(
+    session_id: UUID,
+    body: MessageRequest,
+    request: Request,
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+) -> dict:
+    """Checks run cheapest first and every one precedes the provider call."""
+    settings = request.app.state.settings
+    if body.consent_version != settings.current_consent_version:
+        raise ApiError(409, "consent_outdated", "Consent version is outdated")
+    if not settings.live_ai_enabled:
+        raise ApiError(503, "ai_unavailable", "Live AI is not available")
+    wait = request.app.state.ai_limiter.hit(client_address(request, settings))
+    if wait is not None:
+        raise ApiError(
+            429, "rate_limited", "Too many requests", None, {"Retry-After": str(wait)}
+        )
+    return send_message(
+        engine,
+        settings,
+        get_embedder(request),
+        get_generator(request),
+        visitor.workspace_id,
+        visitor.user_id,
+        session_id,
+        body.message,
+        body.file_ids,
+        body.expected_last_sequence,
+        body.intent,
+    )
