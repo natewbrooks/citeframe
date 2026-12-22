@@ -22,6 +22,7 @@ from app.policies.deployment_policy import (
     seconds_until_reset,
 )
 from app.queries import evidence_body
+from app.security import client_address
 from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
 from app.storage import ObjectStore
 
@@ -121,6 +122,11 @@ def upload_document_route(
     kind = PERSONAL_EXTENSIONS.get(os.path.splitext(name)[1].lower())
     if kind is None:
         raise ApiError(422, "unsupported_type", "Unsupported file type")
+    wait = request.app.state.upload_limiter.hit(client_address(request, settings))
+    if wait is not None:
+        raise ApiError(
+            429, "rate_limited", "Too many requests", None, {"Retry-After": str(wait)}
+        )
     result = upload_document(
         engine,
         store,
