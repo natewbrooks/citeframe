@@ -1,0 +1,17 @@
+.private/
+**/.private/
+DocIntel_Engineering_Plan.md
+*Engineering_Plan*
+*ERD*
+*erd*.mmd
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+coverage/
