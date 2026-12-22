@@ -25,7 +25,7 @@ Integration runs in a separate non-root test image against Compose's private
 are rejected before connection. No developer/production database URL is accepted.
 The test schema is reset and migrated at session start; transactions roll back
 per test. Temporary object directories use pytest's `tmp_path`. Migration tests
-also exercise the initial downgrade/upgrade and compare current ORM metadata.
+also exercise the downgrade/upgrade and compare current ORM metadata.
 `make stop` removes containers without deleting persistent development volumes.
 
 Provider fakes live only under backend/tests; they record input and return fixed
@@ -33,3 +33,7 @@ responses. They validate orchestration, not model quality. Frontend tests use
 Testing Library and [MSW](https://mswjs.io/guides/integrations/node) with unhandled
 network requests rejected. Separate CI jobs run all four suites, lint/types,
 private-artifact checks and image/startup validation on pushes and PRs.
+
+Document migration tests cover scoped foreign keys, consent/state checks,
+vector dimensions and permitted kinds, fragment cascades, and monotonic DB-clock
+updates. Three nonexpiring personal documents demonstrate there is no SQL demo cap.

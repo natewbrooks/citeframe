@@ -198,4 +198,4 @@ def test_migration_cli_uses_environment_configuration(database_url, migrated_dat
         timeout=30,
         check=True,
     )
-    assert "0001_identity_workspaces (head)" in result.stdout
+    assert "0002_documents_fragments (head)" in result.stdout

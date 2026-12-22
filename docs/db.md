@@ -1,8 +1,7 @@
 # Database
 
-PostgreSQL separates identity, evidence, facts and chat. The first migration
-implements users, workspaces, auth_sessions and usage_counters; remaining tables
-below are planned. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
+PostgreSQL separates identity, evidence, facts and chat. The first two migrations implement identity, workspaces, documents and
+source fragments; canonical facts and chat tables below remain planned. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
 
 | Entities | Responsibility and relationships |
 | --- | --- |
@@ -16,12 +15,15 @@ below are planned. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
 | chat_sessions, messages | Personal chats contain ordered user/assistant pairs. |
 | message_evidence | Assistant citations reference own-workspace or shared curated fragments. |
 
-Composite foreign keys will enforce workspace and source-kind consistency.
+Composite foreign keys enforce document workspace and source-kind consistency.
 Unique canonical keys reject overlapping imports. Missing network or policy
 means unknown. Source deletion must respect retained facts and citations.
 Authorization remains a server responsibility in addition to SQL constraints.
 Document counts and optional retention are deployment policies, not fixed SQL
-limits. Stored timestamps use the database clock; calendar dates use date types.
+limits. A BEFORE UPDATE trigger sets document updated_at to the greater of
+database now() and its prior value, ignoring app-supplied timestamps. Calendar
+dates use date types. Fragment vectors have 768 dimensions; only general-file
+fragments accept vectors. Deleting a document cascades to its fragments.
 
 `backend/app/models.py` defines current metadata. Named migration operations live
 in `backend/alembic/versions/`; migrations create the vector extension and one
