@@ -36,6 +36,16 @@ INVENTORY_HEADERS = ("hostname", "environment", "owner", "os")
 NETWORK_ATTRIBUTES = ("hostname", "segment", "externally_accessible")
 
 GENERAL_KINDS = ("pdf", "word", "spreadsheet", "text")
+# Fragment kind stored for each general document kind.
+GENERAL_FRAGMENT_KINDS = MappingProxyType(
+    {
+        "pdf": "pdf_text",
+        "word": "word_text",
+        "spreadsheet": "sheet_rows",
+        "text": "text_block",
+    }
+)
+CURATED_KINDS = ("inventory_xlsx", "network_xml", "findings_json", "policy_yaml")
 # Server-assigned media type per document kind. Client values are never stored.
 MEDIA_TYPES = MappingProxyType(
     {

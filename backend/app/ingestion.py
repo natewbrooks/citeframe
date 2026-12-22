@@ -12,7 +12,7 @@ from sqlalchemy import Engine
 
 from app.constants import GENERAL_KINDS, MEDIA_TYPES
 from app.errors import ApiError
-from app.models import Document
+from app.models import Document, SourceFragment
 from app.security import contains_unsafe_text
 from app.settings import Settings
 from app.storage import (
@@ -91,6 +91,54 @@ def _update(connection, document_id: UUID, **values) -> None:
         sa.update(Document)
         .where(Document.id == document_id)
         .values(updated_at=sa.func.now(), **values)
+    )
+
+
+def mark_unusable(operation, doc, missing: bool) -> None:
+    """One UPDATE for a lost or corrupt original. Clears the index and vectors."""
+    with operation.transaction() as connection:
+        _update(
+            connection,
+            doc.id,
+            status="failed",
+            object_state="missing" if missing else "stored",
+            index_status="pending"
+            if doc.document_kind in GENERAL_KINDS
+            else "not_applicable",
+            embedding_profile=None,
+            error_code="object_missing" if missing else "object_corrupt",
+        )
+        connection.execute(
+            sa.update(SourceFragment)
+            .where(SourceFragment.document_id == doc.id)
+            .values(embedding=None)
+        )
+
+
+def read_original(operation, store: ObjectStore, doc) -> bytes:
+    """Bytes that match the stored size and hash. Confirmed loss marks the row, 409.
+
+    A storage error is ambiguous: 503 and nothing changes.
+    """
+    try:
+        data = store.get(doc.storage_key)
+    except ObjectNotFound:
+        data = None
+    except StorageUnavailable:
+        raise ApiError(503, "unavailable", "Storage unavailable") from None
+    if (
+        data is not None
+        and len(data) == doc.size_bytes
+        and hashlib.sha256(data).hexdigest() == doc.sha256
+    ):
+        return data
+    missing = data is None
+    mark_unusable(operation, doc, missing)
+    raise ApiError(
+        409,
+        "object_missing" if missing else "object_corrupt",
+        "Stored original is unusable",
+        {"document_id": str(doc.id)},
     )
 
 
@@ -213,31 +261,7 @@ def retry_upload(
                 or doc.object_state != "uncertain"
             ):
                 raise ApiError(409, "wrong_state", "Document cannot be retried")
-            try:
-                data = store.get(doc.storage_key)
-            except ObjectNotFound:
-                data = None
-            except StorageUnavailable:
-                raise ApiError(503, "unavailable", "Storage unavailable") from None
-            if data is None or (
-                len(data) != doc.size_bytes
-                or hashlib.sha256(data).hexdigest() != doc.sha256
-            ):
-                missing = data is None
-                with operation.transaction() as connection:
-                    _update(
-                        connection,
-                        document_id,
-                        status="failed",
-                        object_state="missing" if missing else "stored",
-                        error_code="object_missing" if missing else "object_corrupt",
-                    )
-                raise ApiError(
-                    409,
-                    "object_missing" if missing else "object_corrupt",
-                    "Stored original is unusable",
-                    {"document_id": str(document_id)},
-                )
+            read_original(operation, store, doc)
             with operation.transaction() as connection:
                 _update(
                     connection,
