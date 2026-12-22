@@ -32,3 +32,10 @@ token (always off in demo), otherwise a `Authorization: Bearer` token is require
 (401). No query, cookie or fallback token is accepted.
 
 Tests: `uv run --project backend --frozen pytest backend/tests/unit/test_api_security.py`.
+
+Deadlines (`backend/app/deadlines.py`): `due_on = discovered_on + policy days`. For open
+findings `days_overdue = max(0, as_of - due_on)` and due today is not overdue. A missing
+policy is unknown: open findings return null `due_on`, `days_overdue` and `overdue`.
+Resolved findings keep a known `due_on` with null `days_overdue` and `overdue` false.
+`compute_deadline` and the SQL `deadline_columns` (used with a LEFT JOIN to the policy
+rule) share these rules and are tested against each other on PostgreSQL.
