@@ -1,7 +1,6 @@
 """Import transaction: fragments and facts commit with `ready`, or nothing does."""
 
 import io
-import json
 
 import pytest
 import sqlalchemy as sa
@@ -18,10 +17,9 @@ from app.models import (
 from app.persistence import import_document
 from app.settings import load_settings
 from app.storage import LocalObjectStore
-from openpyxl import Workbook
+from tests.samples import POLICY, findings, inventory, network
 
 SETTINGS = load_settings({})
-FACT_TABLES = (Finding, AssetNetwork, PolicyRule, Asset, SourceFragment, Document)
 
 
 @pytest.fixture
@@ -33,59 +31,13 @@ def workspace(migrated_database):
 
 
 @pytest.fixture(autouse=True)
-def clean(migrated_database):
-    def wipe():
-        with migrated_database.begin() as connection:
-            for table in FACT_TABLES:
-                connection.execute(sa.delete(table))
-
-    wipe()
-    yield
-    wipe()
+def _clean(clean_curated):
+    pass
 
 
 @pytest.fixture
 def store(tmp_path):
     return LocalObjectStore(tmp_path)
-
-
-def inventory(*hosts):
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "Assets"
-    sheet.append(["hostname", "environment", "owner", "os"])
-    for host in hosts:
-        sheet.append([host, "production", "Ops", "Linux"])
-    buffer = io.BytesIO()
-    book.save(buffer)
-    return buffer.getvalue()
-
-
-def network(*hosts):
-    items = "".join(
-        f'<asset hostname="{h}" segment="dmz" externally_accessible="true"/>'
-        for h in hosts
-    )
-    return f"<network>{items}</network>".encode()
-
-
-def findings(*pairs):
-    return json.dumps(
-        [
-            {
-                "finding_code": code,
-                "hostname": host,
-                "title": "Title",
-                "severity": "critical",
-                "discovered_on": "2026-12-05",
-                "status": "open",
-            }
-            for host, code in pairs
-        ]
-    ).encode()
-
-
-POLICY = b"rules:\n  critical: 7\n  high: 14\n"
 
 
 def load(engine, store, workspace, kind, data):

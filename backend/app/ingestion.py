@@ -240,7 +240,7 @@ def upload_curated_document(
 def retry_upload(
     engine: Engine, store: ObjectStore, settings: Settings, document_id: UUID
 ) -> UploadResult:
-    """Resume an unconfirmed upload only after the stored bytes match size and hash."""
+    """Resume an unconfirmed or failed upload only after the stored bytes match size and hash."""
     with engine.connect() as connection:
         row = connection.execute(
             sa.select(Document.workspace_id).where(Document.id == document_id)
@@ -255,10 +255,16 @@ def retry_upload(
                 doc = connection.execute(
                     sa.select(Document).where(Document.id == document_id)
                 ).first()
+                has_fragments = connection.execute(
+                    sa.select(
+                        sa.exists().where(SourceFragment.document_id == document_id)
+                    )
+                ).scalar_one()
             if (
                 not doc
+                or has_fragments
                 or doc.status not in ("reserved", "failed")
-                or doc.object_state != "uncertain"
+                or doc.object_state == "missing"
             ):
                 raise ApiError(409, "wrong_state", "Document cannot be retried")
             read_original(operation, store, doc)
@@ -269,6 +275,7 @@ def retry_upload(
                     status="processing",
                     object_state="stored",
                     error_code=None,
+                    error_detail=None,
                 )
             return UploadResult(document_id, "processing", False)
     except OperationBusy:

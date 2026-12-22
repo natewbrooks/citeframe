@@ -2,6 +2,7 @@
 
 import datetime
 import hashlib
+import logging
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -10,7 +11,7 @@ from sqlalchemy import Connection, Engine
 from app.constants import CURATED_KINDS, GENERAL_FRAGMENT_KINDS
 from app.curated import parse_curated
 from app.errors import ApiError
-from app.ingestion import UploadResult, _busy, _update, read_original
+from app.ingestion import UploadResult, _busy, _update, read_original, retry_upload
 from app.models import (
     Asset,
     AssetNetwork,
@@ -23,6 +24,8 @@ from app.parsers import ParseError, parse_file
 from app.settings import Settings
 from app.storage import ObjectStore
 from app.workflow import OperationBusy, workspace_operation
+
+logger = logging.getLogger("app")
 
 
 def _conflict(what: str) -> ParseError:
@@ -233,3 +236,55 @@ def import_document(
             return UploadResult(document_id, "ready", False)
     except OperationBusy:
         raise _busy() from None
+
+
+def retry_document(
+    engine: Engine, store: ObjectStore, settings: Settings, document_id: UUID
+) -> UploadResult:
+    """Re-verify the stored original, then parse it again."""
+    retry_upload(engine, store, settings, document_id)
+    return import_document(engine, store, settings, document_id)
+
+
+def recover_stale(engine: Engine, store: ObjectStore, settings: Settings) -> int:
+    """Fail reserved or processing rows older than the operation deadline.
+
+    A reserved row first has its object probed by size and hash. Rows that
+    cannot be confirmed stay as they are. Returns how many rows changed.
+    """
+    stale = sa.select(Document.id, Document.workspace_id).where(
+        Document.status.in_(("reserved", "processing")),
+        Document.updated_at
+        < sa.func.now()
+        - sa.func.make_interval(0, 0, 0, 0, 0, 0, settings.operation_timeout_seconds),
+    )
+    with engine.connect() as connection:
+        candidates = connection.execute(stale).all()
+    changed = 0
+    for document_id, workspace_id in candidates:
+        try:
+            with workspace_operation(
+                engine, workspace_id, settings.max_concurrent_operations
+            ) as operation:
+                with operation.transaction() as connection:
+                    doc = connection.execute(
+                        stale.with_only_columns(Document).where(
+                            Document.id == document_id
+                        )
+                    ).first()
+                if not doc:
+                    continue
+                if doc.status == "reserved":
+                    read_original(operation, store, doc)
+                with operation.transaction() as connection:
+                    _update(
+                        connection,
+                        document_id,
+                        status="failed",
+                        object_state="stored",
+                        error_code="interrupted",
+                    )
+                changed += 1
+        except (OperationBusy, ApiError) as error:
+            logger.info("recovery skipped document=%s: %s", document_id, error)
+    return changed
