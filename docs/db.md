@@ -1,7 +1,8 @@
 # Database
 
-The planned PostgreSQL schema separates identity, evidence, facts, and chat.
-No migrations have been implemented or executed in this repository yet.
+PostgreSQL separates identity, evidence, facts and chat. The first migration
+implements users, workspaces, auth_sessions and usage_counters; remaining tables
+below are planned. SQLAlchemy 2.0.59 and Alembic 1.20.1 are locked dependencies.
 
 | Entities | Responsibility and relationships |
 | --- | --- |
@@ -21,3 +22,14 @@ means unknown. Source deletion must respect retained facts and citations.
 Authorization remains a server responsibility in addition to SQL constraints.
 Document counts and optional retention are deployment policies, not fixed SQL
 limits. Stored timestamps use the database clock; calendar dates use date types.
+
+`backend/app/models.py` defines current metadata. Named migration operations live
+in `backend/alembic/versions/`; migrations create the vector extension and one
+curated workspace. Global usage rows use a NULL user with NULLS NOT DISTINCT
+uniqueness. A partial unique index allows at most one curated workspace; the
+migration supplies its initial row. Ownership CHECKs do not authorize requests.
+
+After `make dev`, run `make migrate`. Run `make test-integration` for direct SQL
+constraint, seed, metadata and initial downgrade/upgrade tests in disposable
+PostgreSQL. Downgrades are destructive and intended for controlled recovery or
+disposable testing; automatic production rollback is not configured.
