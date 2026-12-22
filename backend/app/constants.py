@@ -8,6 +8,21 @@ VECTOR_DIMENSIONS = 768
 WORKSPACE_LOCK_NAMESPACE = 1
 PERMIT_LOCK_NAMESPACE = 2
 
+GENERAL_KINDS = ("pdf", "word", "spreadsheet", "text")
+# Server-assigned media type per document kind. Client values are never stored.
+MEDIA_TYPES = MappingProxyType(
+    {
+        "pdf": "application/pdf",
+        "word": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "spreadsheet": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "text": "text/plain",
+        "inventory_xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "network_xml": "application/xml",
+        "findings_json": "application/json",
+        "policy_yaml": "application/yaml",
+    }
+)
+
 DEFAULTS = MappingProxyType(
     {
         "app_mode": "self_hosted",

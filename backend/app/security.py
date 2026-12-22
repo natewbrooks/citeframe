@@ -82,13 +82,19 @@ def contains_unsafe_text(value: Any) -> bool:
 
 
 async def reject_unsafe_text(request: Request) -> None:
-    """Global dependency: 422 for unsafe text in query and JSON bodies."""
+    """Global dependency: 422 for unsafe text in query, JSON and multipart fields."""
     values: list[Any] = [dict(request.query_params)]
     if "json" in request.headers.get("content-type", ""):
         try:
             values.append(await request.json())
         except ValueError:
             pass
+    if "multipart/form-data" in request.headers.get("content-type", ""):
+        form = await request.form()
+        values.extend(
+            value if isinstance(value, str) else value.filename
+            for value in form.values()
+        )
     if any(contains_unsafe_text(value) for value in values):
         raise ApiError(422, "invalid_text", "Text contains NUL or invalid Unicode")
 

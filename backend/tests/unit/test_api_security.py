@@ -7,7 +7,7 @@ from app.errors import ApiError
 from app.main import create_app
 from app.security import contains_unsafe_text, require_admin
 from app.settings import load_settings
-from fastapi import Depends
+from fastapi import Depends, File, Form, UploadFile
 from fastapi.testclient import TestClient
 
 ADMIN = {"ADMIN_API_ENABLED": "true", "ADMIN_TOKEN": "s3cret-token"}
@@ -130,3 +130,20 @@ def test_safe_text_and_capabilities_allowlist():
     body = client.get("/api/v1/capabilities").json()
     assert body["admin_api_enabled"] is True and body["is_demo"] is False
     assert "s3cret-token" not in str(body)
+
+
+def test_multipart_text_fields_reject_unsafe_text():
+    client = build()
+
+    @client.app.post("/api/v1/_upload")
+    async def upload(kind: str = Form(), file: UploadFile = File()):
+        return {"kind": kind}
+
+    file = {"file": ("a.txt", b"x")}
+    assert (
+        client.post("/api/v1/_upload", data={"kind": "text"}, files=file).status_code
+        == 200
+    )
+    response = client.post("/api/v1/_upload", data={"kind": "te\x00xt"}, files=file)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_text"
