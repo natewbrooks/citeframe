@@ -26,16 +26,26 @@ retry resolves.
 Multipart text fields with U+0000 or unpaired surrogates return 422 `invalid_text`.
 Personal policy admission and quotas arrive with DI-S03.
 
-Parsing (`backend/app/parsers.py`): `parse_file(kind, data, settings)` runs the parser in
+Parsing (`backend/app/parsers.py`): `parse_file(data, settings)` runs the parser in
 a child via `run_bounded` (`PARSER_TIMEOUT_SECONDS`, `PARSER_MEMORY_BYTES` address-space
 cap) and returns `Fragment(kind, locator, content)` lists. Persistence arrives with DI-13.
+`parse_file` detects the type from the bytes alone (never the file name): PDF, `.docx`
+(by `word/document.xml`), `.pptx` (by `ppt/presentation.xml`) or text. Images, archives,
+programs, password-protected files, old `.doc/.xls/.ppt`, non-UTF-8 and binary files
+are refused with a helpful message. OOXML parts are read with `defusedxml` (no DTDs or
+entities, `MAX_XML_DEPTH`, `MAX_XML_NODES`), bytes actually decompressed are capped by
+`MAX_DECOMPRESSED_BYTES` and entries by `MAX_ARCHIVE_ENTRIES`. Macros and external
+links are never read. Text decodes as UTF-8 or UTF-16 with a byte-order mark and
+HTML, XML, YAML and JSON stay plain text. Locators: `section:N#chunk:M` (a heading
+starts a section), `slide:N#chunk:M`, `lines:A-B`.
 All parsers clean text with `security.clean_text` (drops U+0000, replaces unpaired
 surrogates). Chunks use `CHUNK_CHARS` with `CHUNK_OVERLAP_CHARS` and never cross a
 section. PDF locators are `page:N#chunk:M`. Page, character or chunk caps
 (`MAX_PDF_PAGES`, `MAX_EXTRACTED_CHARS`, `MAX_DOCUMENT_CHUNKS`) reject the whole file.
 Failures raise `ParseError` with a stable code: `too_many_pages`, `too_much_text`,
-`too_many_chunks`, `encrypted`, `no_text_layer`, `invalid_file`, `parse_timeout`.
+`too_many_chunks`, `encrypted`, `no_text_layer`, `invalid_file`, `parse_timeout`,
+`archive_too_large`, `unsafe_xml`, `xml_too_complex`, `unsupported_*`, `empty`.
 
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
-`backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py` (unit) and
+`backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
 `test_parser_text_storage.py` (integration).
