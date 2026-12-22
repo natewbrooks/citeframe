@@ -25,6 +25,7 @@ jobs:
       - run: npm --prefix frontend run build
       - run: docker compose config --quiet
       - run: make dev
+      - run: make migrate
       - run: python scripts/smoke_local_stack.py
       - run: docker compose stop database
       - run: python scripts/smoke_local_stack.py --database-down
