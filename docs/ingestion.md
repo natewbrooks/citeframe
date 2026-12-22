@@ -66,6 +66,10 @@ Errors: `invalid_schema`, `invalid_record` (message starts with the locator),
 header `hostname, environment, owner, os`, locators `Assets!row:N`. Every zip part is
 decompressed against `MAX_DECOMPRESSED_BYTES` first, macros, external links and formulas
 are refused, and rows are capped by `MAX_SPREADSHEET_ROWS` for every curated kind.
+`network_xml`: `<network>` of `<asset hostname segment externally_accessible/>`, exact
+attributes, no text or children, boolean only `true` or `false`, locators
+`/network/asset[N]`. Read with `defusedxml` (DTDs and entities refused, `unsafe_xml`),
+`MAX_XML_DEPTH`, `MAX_XML_NODES` and `MAX_DECOMPRESSED_BYTES` for the file size.
 
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and

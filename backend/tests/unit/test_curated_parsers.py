@@ -1,11 +1,11 @@
-"""Strict curated sample parsers: inventory workbook."""
+"""Strict curated sample parsers."""
 
 import io
 import zipfile
 from pathlib import Path
 
 import pytest
-from app.curated import normalize_key, parse_curated, parse_inventory
+from app.curated import normalize_key, parse_curated, parse_inventory, parse_network
 from app.parsers import ParseError, limits_from
 from app.settings import load_settings
 from openpyxl import Workbook
@@ -129,3 +129,77 @@ def test_normalize_key_rules():
             normalize_key(bad, "hostname", "x")
     with pytest.raises(ParseError):
         normalize_key("a" * 101, "finding_code", "x")
+
+
+def network(*assets, root="network"):
+    return f"<{root}>{''.join(assets)}</{root}>".encode()
+
+
+def asset(host="web-01", segment="dmz", flag="true", extra=""):
+    return (
+        f'<asset hostname="{host}" segment="{segment}" '
+        f'externally_accessible="{flag}"{extra}/>'
+    )
+
+
+def network_code(data, limits=LIMITS):
+    with pytest.raises(ParseError) as error:
+        parse_network(data, limits)
+    return error.value
+
+
+def test_network_fixture_parses_with_locators():
+    result = parse_curated(
+        "network_xml", (FIXTURES / "network.xml").read_bytes(), SETTINGS
+    )
+    assert [r["hostname"] for r in result.records] == [
+        "WEB-01",
+        "DB-01",
+        "API-01",
+        "DEV-01",
+    ]
+    assert [r["externally_accessible"] for r in result.records] == [
+        True,
+        False,
+        True,
+        False,
+    ]
+    assert result.fragments[1].locator == "/network/asset[2]"
+    assert result.fragments[1].content == "DB-01 | internal | false"
+
+
+def test_network_invalid_boolean_fixture_is_rejected():
+    data = (FIXTURES / "invalid/invalid-boolean.xml").read_bytes()
+    error = network_code(data)
+    assert error.message == "/network/asset[1]: externally_accessible is invalid"
+
+
+@pytest.mark.parametrize("flag", ["True", "1", "yes", "", "TRUE"])
+def test_network_booleans_are_strict(flag):
+    assert network_code(network(asset(flag=flag))).code == "invalid_record"
+
+
+def test_network_duplicate_host_and_shape_errors():
+    assert network_code(network(asset(), asset("WEB-01"))).code == "duplicate_record"
+    assert network_code(network(root="other")).code == "invalid_schema"
+    assert network_code(network()).code == "empty"
+    for bad in (asset(extra=' x="1"'), "<asset/>", "<host/>", asset("bad host")):
+        assert network_code(network(bad)).code == "invalid_record"
+
+
+def test_network_unsafe_and_malformed_xml():
+    entity = b'<!DOCTYPE n [<!ENTITY e "x">]><network/>'
+    external = b'<!DOCTYPE n SYSTEM "http://example.com/x.dtd"><network/>'
+    assert network_code(entity).code == "unsafe_xml"
+    assert network_code(external).code == "unsafe_xml"
+    assert network_code(b"<network><asset></network>").code == "invalid_file"
+
+
+def test_network_depth_node_and_byte_caps():
+    deep = b"<network>" + b"<a>" * 5 + b"</a>" * 5 + b"</network>"
+    assert network_code(deep, {**LIMITS, "max_xml_depth": 4}).code == "xml_too_complex"
+    two = network(asset(), asset("db-01"))
+    assert network_code(two, {**LIMITS, "max_xml_nodes": 2}).code == "xml_too_complex"
+    assert (
+        network_code(two, {**LIMITS, "max_decompressed_bytes": 10}).code == "too_large"
+    )
