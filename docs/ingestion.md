@@ -28,7 +28,7 @@ Personal policy admission and quotas arrive with DI-S03.
 
 Parsing (`backend/app/parsers.py`): `parse_file(data, settings)` runs the parser in
 a child via `run_bounded` (`PARSER_TIMEOUT_SECONDS`, `PARSER_MEMORY_BYTES` address-space
-cap) and returns `Fragment(kind, locator, content)` lists. Persistence arrives with DI-13.
+cap) and returns `Fragment(kind, locator, content)` lists.
 `parse_file` detects the type from the bytes alone (never the file name): PDF, `.docx`
 (by `word/document.xml`), `.pptx` (by `ppt/presentation.xml`) or text. Images, archives,
 programs, password-protected files, old `.doc/.xls/.ppt`, non-UTF-8 and binary files
@@ -80,6 +80,21 @@ rejects anchors, aliases, explicit tags (`unsafe_yaml`), duplicate or non-string
 merge keys and multiple documents, and caps depth and nodes with `MAX_XML_DEPTH` and
 `MAX_XML_NODES` (`yaml_too_complex`). Locators are `rules.<severity>`.
 
+Import (`backend/app/persistence.py`): `import_document` takes a `processing/stored`
+document under the workspace lock, re-reads the original (size and hash must match,
+else the lost or corrupt transition below), parses outside any transaction, then writes
+fragments, canonical facts and `status=ready` in one transaction. Any parse or rule
+failure rolls that back and sets `failed` with `error_code` and a short `error_detail`
+(422, or 409 `canonical_conflict`), so a rejected file leaves no rows. General kinds
+store fragments only (`pdf_text`, `word_text`, `sheet_rows`, `text_block`). Curated kinds
+join to inventory by normalized hostname: `unmatched_host` fails network and findings
+files that arrive before or without their hosts. A key already stored from another file
+(hostname, finding per host and code, policy severity) is `canonical_conflict`, even if
+the values match. Earlier successful files are never rolled back.
+A lost or corrupt original (`mark_unusable`) is one UPDATE to `failed` with
+`object_missing` or `object_corrupt`, index reset to pending where applicable and
+vectors cleared. Fragments and facts stay.
+
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
-`test_parser_text_storage.py` (integration).
+`test_parser_text_storage.py` and `test_import.py` (integration).
