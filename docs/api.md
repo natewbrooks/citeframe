@@ -14,6 +14,18 @@ and JSON bodies containing U+0000 or unpaired surrogates return 422. Form fields
 are checked in multipart bodies too. Run the server with uvicorn
 `--forwarded-allow-ips` set from `TRUSTED_PROXY_HOSTS` to trust proxy headers.
 
+Document routes (`backend/app/documents.py`): `GET /documents`, `/documents/{id}` and
+`/documents/{id}/fragments` return ready curated records to anyone when
+`PUBLIC_CURATED_ENABLED` is true (id, name, kind, size, status only), and everything
+including failed rows and error codes to a valid admin bearer token. Without either they
+return 401 or 403. Lists take `limit` (default and cap from settings), `offset`, and
+`status` and `kind` filters, and return `{items, total}`. `POST /documents` (multipart
+`kind`, `file`), `/documents/{id}/retry` and `GET /documents/{id}/download` are admin
+only. Upload returns 201 once parsed, 200 for a byte-identical duplicate, 409 for a kind
+mismatch or canonical conflict and 422 with the stored document ID for an invalid file.
+Download and retry re-verify size and hash: a confirmed missing or altered original
+marks the row failed (409), a storage error returns 503 and changes nothing.
+
 Admin routes depend on `require_admin`: 403 when the admin API is disabled or has no
 token (always off in demo), otherwise a `Authorization: Bearer` token is required
 (401). No query, cookie or fallback token is accepted.

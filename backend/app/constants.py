@@ -46,6 +46,8 @@ GENERAL_FRAGMENT_KINDS = MappingProxyType(
     }
 )
 CURATED_KINDS = ("inventory_xlsx", "network_xml", "findings_json", "policy_yaml")
+# Seed order: inventory before network and findings, policy before findings.
+SEED_ORDER = ("inventory_xlsx", "network_xml", "policy_yaml", "findings_json", "pdf")
 # Server-assigned media type per document kind. Client values are never stored.
 MEDIA_TYPES = MappingProxyType(
     {

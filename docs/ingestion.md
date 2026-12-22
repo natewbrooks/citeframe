@@ -1,7 +1,7 @@
 # Ingestion
 
-`backend/app/ingestion.py` is the service layer for curated uploads. The public
-`POST /documents` route is not wired until DI-14.
+`backend/app/ingestion.py` is the service layer for curated uploads. Routes are in
+`backend/app/documents.py`.
 
 Upload order: copy the stream to a bounded temp spool while hashing (`MAX_UPLOAD_BYTES`,
 413), check content against the declared kind (422 `invalid_content`), then take the
@@ -16,8 +16,8 @@ Content checks: PDF magic, OOXML ZIP with the expected part (entry count capped 
 are assigned by the server from the kind, never from the client. Deeper validation
 belongs to the parsers.
 
-Retry (`retry_upload`) applies to `reserved` or `failed` rows with `uncertain` bytes.
-It reads the object and requires the stored size and SHA-256 to match. Absent bytes set
+Retry (`retry_upload`) applies to `reserved` or `failed` rows without fragments whose
+bytes are not known missing. It reads the object and requires the stored size and SHA-256 to match. Absent bytes set
 `failed/missing` (`object_missing`), mismatched bytes set `failed/stored`
 (`object_corrupt`), both 409 and not retryable. A storage error returns 503 and changes
 nothing. A crash between PUT and the state commit leaves `reserved/uncertain`, which
@@ -95,6 +95,17 @@ A lost or corrupt original (`mark_unusable`) is one UPDATE to `failed` with
 `object_missing` or `object_corrupt`, index reset to pending where applicable and
 vectors cleared. Fragments and facts stay.
 
-Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
+Recovery (`recover_stale`): `reserved` or `processing` rows older than
+`OPERATION_TIMEOUT_SECONDS` (database time) become `failed` with `interrupted` under the
+workspace lock. A reserved row's object is probed by size and hash first, so absent or
+altered bytes become `failed/missing` or `failed/stored` (`object_corrupt`), and a storage
+error leaves the row untouched. `retry_document` (retry then import) resumes them. No
+scheduler yet: operator commands and DI-S05A call it.
+
+Seed (`backend/app/seed.py`): `seed_curated(engine, store, settings, directory)` checks each
+manifest hash, then ingests the kinded files in dependency order (inventory, network,
+policy, findings, pdf) through the same upload and import services, directly against the
+database and store. It is idempotent, makes no network calls and retries failed rows.
+ and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
 `test_parser_text_storage.py` and `test_import.py` (integration).

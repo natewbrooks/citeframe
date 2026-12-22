@@ -4,6 +4,7 @@ import psycopg
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
+from app.documents import router as documents_router
 from app.errors import install_error_handlers
 from app.readiness import schema_is_ready
 from app.security import SecurityMiddleware, reject_unsafe_text
@@ -19,6 +20,7 @@ def create_app(settings: Settings) -> FastAPI:
         SecurityMiddleware, max_request_bytes=settings.max_request_bytes
     )
     install_error_handlers(application)
+    application.include_router(documents_router)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:
