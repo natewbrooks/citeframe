@@ -11,6 +11,9 @@ as the app. Each command exits nonzero and lists problems on stderr when anythin
   have an original whose bytes match the hash and fragment locators equal to a fresh
   parse. No extra curated documents may exist, and asset, network, finding and policy
   counts must match.
+- `index`: embed the sample PDF with the configured Gemini model (needs `GEMINI_API_KEY`
+  and `EMBEDDING_MODEL`). Fails stale `indexing` rows first and skips a PDF already
+  indexed with the current profile.
 - `reset --confirm`: delete all curated data, then reseed and verify. It first deletes
   every visitor chat that cites a sample (the FK would block the reset), then facts,
   fragments and documents in FK order under the curated workspace lock, then the
