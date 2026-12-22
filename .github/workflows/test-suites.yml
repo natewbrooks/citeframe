@@ -1,0 +1,62 @@
+name: Test suites
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.15'
+      - run: uv run --project backend --frozen pytest backend/tests -m unit --cov=app --cov-report=term-missing
+  backend-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test-integration
+      - if: always()
+        run: docker compose --profile test down
+  frontend-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run test:unit
+  frontend-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run test:integration
+  lint-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.15'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+      - run: uv run --project backend --frozen ruff check --isolated --select E4,E7,E9,F,I backend/app backend/tests
+      - run: uv run --project backend --frozen ruff format --isolated --check backend/app backend/tests
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run typecheck
