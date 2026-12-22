@@ -105,7 +105,7 @@ scheduler yet: operator commands and DI-S05A call it.
 Seed (`backend/app/seed.py`): `seed_curated(engine, store, settings, directory)` checks each
 manifest hash, then ingests the kinded files in dependency order (inventory, network,
 policy, findings, pdf) through the same upload and import services, directly against the
-database and store. It is idempotent, makes no network calls and retries failed rows.
+database and store. The `app.operator` commands wrap it (see the runbook). It is idempotent, makes no network calls and retries failed rows.
  and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
 `test_parser_text_storage.py` and `test_import.py` (integration).

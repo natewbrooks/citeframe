@@ -25,4 +25,7 @@ The configured provider token ceiling is conservative; actual model compatibilit
 must be verified when wiring the provider. Frontend limits will come from API
 capabilities, not copied defaults. Existing stored expiries remain unchanged.
 
+`FIXTURES_PATH` locates the packaged fixtures (manifest, expected counts and bytes) used
+by the operator commands and the demo readiness gate. See the [runbook](runbook.md).
+
 Run `uv run --project backend --frozen pytest backend/tests/unit/test_settings.py`.

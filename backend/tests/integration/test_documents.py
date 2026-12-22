@@ -13,7 +13,7 @@ from app.seed import seed_curated
 from app.settings import load_settings
 from app.storage import LocalObjectStore, StorageUnavailable
 from fastapi.testclient import TestClient
-from tests.samples import POLICY, findings, inventory, network
+from tests.samples import inventory, network, write_fixtures
 
 ADMIN = {"authorization": "Bearer tok"}
 
@@ -267,26 +267,8 @@ def test_stale_recovery(migrated_database, store):
 
 
 def test_seed_is_idempotent_and_verifies_hashes(migrated_database, store, tmp_path):
-    files = {
-        "findings.json": ("findings_json", findings(("WEB-01", "F-1"))),
-        "inventory.xlsx": ("inventory_xlsx", inventory("WEB-01")),
-        "network.xml": ("network_xml", network("WEB-01")),
-        "patch-policy.yaml": ("policy_yaml", POLICY),
-        "expected.json": (None, b"{}"),
-    }
     directory = tmp_path / "fixtures"
-    directory.mkdir()
-    for name, (_, data) in files.items():
-        (directory / name).write_bytes(data)
-    entries = [
-        {
-            "path": name,
-            "sha256": hashlib.sha256(data).hexdigest(),
-            "document_kind": kind,
-        }
-        for name, (kind, data) in files.items()
-    ]
-    (directory / "manifest.json").write_text(json.dumps({"files": entries}))
+    entries = write_fixtures(directory)
     settings = load_settings({})
     seeded = seed_curated(migrated_database, store, settings, directory)
     assert seeded == [

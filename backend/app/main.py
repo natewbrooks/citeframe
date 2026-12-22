@@ -1,13 +1,16 @@
 """Process liveness, database readiness and public capabilities."""
 
 import psycopg
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.documents import get_engine
 from app.documents import router as documents_router
 from app.errors import install_error_handlers
 from app.readiness import schema_is_ready
 from app.security import SecurityMiddleware, reject_unsafe_text
+from app.seed import verify_fixtures
 from app.settings import Settings, load_settings
 
 
@@ -27,7 +30,7 @@ def create_app(settings: Settings) -> FastAPI:
         return {"status": "alive"}
 
     @application.get("/api/v1/health/ready")
-    def get_readiness() -> JSONResponse:
+    def get_readiness(request: Request) -> JSONResponse:
         if not settings.database_url:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         try:
@@ -36,7 +39,9 @@ def create_app(settings: Settings) -> FastAPI:
                 connect_timeout=settings.database_connect_timeout_seconds,
             ) as connection:
                 ready = schema_is_ready(connection)
-        except psycopg.Error:
+            if ready and settings.demo_fixtures_enabled:
+                ready = not verify_fixtures(get_engine(request), settings)
+        except (psycopg.Error, SQLAlchemyError):
             ready = False
         if not ready:
             return JSONResponse({"status": "unavailable"}, status_code=503)
