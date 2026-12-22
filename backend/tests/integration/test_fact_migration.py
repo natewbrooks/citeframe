@@ -5,7 +5,6 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-
 from tests.integration.test_document_migration import (
     create_document,
     create_fragment,
@@ -127,7 +126,9 @@ def test_valid_facts_and_missing_policy_join(database_connection):
     ],
 )
 def test_invalid_asset_rejected(database_connection, override):
-    rejected(database_connection, psycopg.errors.CheckViolation, create_asset, **override)
+    rejected(
+        database_connection, psycopg.errors.CheckViolation, create_asset, **override
+    )
 
 
 def test_wrong_source_kind_or_workspace_rejected(database_connection):
@@ -156,7 +157,10 @@ def test_duplicate_hostname_and_source_rejected(database_connection):
         source_fragment_id=fragment,
     )
     _, fragment = source(database_connection, "assets")
-    with pytest.raises(psycopg.errors.UniqueViolation), database_connection.transaction():
+    with (
+        pytest.raises(psycopg.errors.UniqueViolation),
+        database_connection.transaction(),
+    ):
         insert_row(
             database_connection,
             "assets",
@@ -242,7 +246,8 @@ def test_finding_requires_asset_and_unique_code(database_connection):
 
 
 @pytest.mark.parametrize(
-    "override", [{"severity": "urgent"}, {"remediation_days": 0}, {"remediation_days": 3651}]
+    "override",
+    [{"severity": "urgent"}, {"remediation_days": 0}, {"remediation_days": 3651}],
 )
 def test_invalid_policy_rejected(database_connection, override):
     workspace = create_asset(database_connection)[0]
