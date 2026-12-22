@@ -31,10 +31,14 @@ class FakeEmbeddingProvider:
 
 
 class FakeGenerationProvider:
+    """Returns a fixed JSON string, or `response(system, prompt)`. Records prompts."""
+
     def __init__(self, response):
         self.response = response
         self.inputs = []
 
-    def generate(self, evidence):
-        self.inputs.append(evidence)
-        return self.response
+    def generate(self, system, prompt):
+        self.inputs.append((system, prompt))
+        return (
+            self.response(system, prompt) if callable(self.response) else self.response
+        )

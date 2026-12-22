@@ -12,6 +12,6 @@ def test_providers_are_deterministic_and_record_inputs():
     assert len(first[0]) == VECTOR_DIMENSIONS
     assert embeddings.inputs == ["synthetic text", "synthetic text"]
     assert embeddings.queries == ["synthetic text"]
-    generator = FakeGenerationProvider({"text": "test answer", "source_ids": []})
-    assert generator.generate([]) == {"text": "test answer", "source_ids": []}
-    assert generator.inputs == [[]]
+    generator = FakeGenerationProvider('{"text": "test answer", "source_ids": []}')
+    assert generator.generate("s", "p") == '{"text": "test answer", "source_ids": []}'
+    assert generator.inputs == [("s", "p")]

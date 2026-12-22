@@ -46,3 +46,24 @@ plus the best passage of every file, each with at least `RETRIEVAL_MIN_SIMILARIT
 tuned on the golden set). Total text is capped at `MAX_CONTEXT_TOKENS` times
 `CHARS_PER_TOKEN`. Order is similarity then fragment ID. Each `Passage` carries the fragment
 ID, document ID, filename and locator for citation.
+
+## Generation
+
+`generate_answer` (`backend/app/generation.py`) takes the resolved document IDs and one
+intent. `resolve_documents` turns an empty selection into every ready sample plus the
+visitor's eligible files and rejects any other ID (404). A message that equals one of
+`SUMMARIZE_PHRASES` (case and punctuation ignored), or the Summarize button, means
+`summarize`: the full text of the included files, refused with 422 `too_large` above
+`MAX_OVERVIEW_CHARS`. Anything else is a `question`: `search_passages` plus computed fact
+rows (at most `MAX_FACT_ROWS`). Findings need `findings_json`, so leaving it out removes all
+finding rows and deadlines. Owner, environment and OS appear only with `inventory_xlsx`, and
+asset and policy citations only with their files. With no passages and no facts the answer
+is `NO_EVIDENCE_TEXT` and the model is not called.
+
+Document text is sent between `<<<PASSAGE ...>>>` and `<<<END>>>` markers (lookalikes are
+defanged) and the system prompt calls it untrusted. The model has no tools. Its reply must be
+JSON `{text, source_ids}` (`responseJsonSchema`), the text is passed through `clean_text`, and
+every ID must be in the evidence sent, else 502 `invalid_output`. Facts are returned from code
+in `Answer.facts`, never parsed from model text. Provider errors map to 429 (`rate_limited`)
+or 503. `GeminiGeneration` uses `generateContent` with the key in `x-goog-api-key` and shares
+`gemini_post` with the embedding adapter. Tests use `FakeGenerationProvider`.

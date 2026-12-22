@@ -48,6 +48,30 @@ def merge_passages(
     return sorted(chosen, key=lambda p: (-p.similarity, p.fragment_id))
 
 
+def document_filters(
+    settings: Settings,
+    document_ids: Sequence[UUID] | None,
+    workspace_ids: Sequence[UUID],
+) -> list:
+    """Allowed, ready documents: personal ones need current consent and no expiry.
+    `document_ids=None` means any document in the workspaces."""
+    return [
+        *([] if document_ids is None else [Document.id.in_(document_ids)]),
+        Document.workspace_id.in_(workspace_ids),
+        Document.status == "ready",
+        sa.or_(
+            Document.workspace_kind == "curated",
+            sa.and_(
+                Document.consent_version == settings.current_consent_version,
+                sa.or_(
+                    Document.expires_at.is_(None),
+                    Document.expires_at > datetime.datetime.now(datetime.UTC),
+                ),
+            ),
+        ),
+    ]
+
+
 def search_passages(
     engine: Engine,
     settings: Settings,
@@ -69,23 +93,11 @@ def search_passages(
         raise embedding_api_error(error) from None
     distance = SourceFragment.embedding.cosine_distance(vector)
     eligible = [
-        Document.id.in_(document_ids),
-        Document.workspace_id.in_(workspace_ids),
-        Document.status == "ready",
+        *document_filters(settings, document_ids, workspace_ids),
         Document.index_status == "indexed",
         Document.embedding_profile == provider.profile,
         SourceFragment.embedding.is_not(None),
         distance <= 1 - RETRIEVAL_MIN_SIMILARITY,
-        sa.or_(
-            Document.workspace_kind == "curated",
-            sa.and_(
-                Document.consent_version == settings.current_consent_version,
-                sa.or_(
-                    Document.expires_at.is_(None),
-                    Document.expires_at > datetime.datetime.now(datetime.UTC),
-                ),
-            ),
-        ),
     ]
     query_rows = (
         sa.select(
