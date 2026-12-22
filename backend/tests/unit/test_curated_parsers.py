@@ -1,11 +1,18 @@
 """Strict curated sample parsers."""
 
 import io
+import json
 import zipfile
 from pathlib import Path
 
 import pytest
-from app.curated import normalize_key, parse_curated, parse_inventory, parse_network
+from app.curated import (
+    normalize_key,
+    parse_curated,
+    parse_findings,
+    parse_inventory,
+    parse_network,
+)
 from app.parsers import ParseError, limits_from
 from app.settings import load_settings
 from openpyxl import Workbook
@@ -203,3 +210,109 @@ def test_network_depth_node_and_byte_caps():
     assert (
         network_code(two, {**LIMITS, "max_decompressed_bytes": 10}).code == "too_large"
     )
+
+
+def finding(**changes):
+    item = {
+        "finding_code": " f-001 ",
+        "hostname": "web-01",
+        "title": " Patch ",
+        "severity": "critical",
+        "discovered_on": "2026-12-05",
+        "status": "open",
+    }
+    return {**item, **changes}
+
+
+def findings_error(data, limits=LIMITS):
+    raw = data if isinstance(data, bytes) else json.dumps(data).encode()
+    with pytest.raises(ParseError) as error:
+        parse_findings(raw, limits)
+    return error.value
+
+
+def test_findings_fixture_parses_with_pointer_locators():
+    result = parse_curated(
+        "findings_json", (FIXTURES / "findings.json").read_bytes(), SETTINGS
+    )
+    assert [r["finding_code"] for r in result.records] == [
+        f"F-00{n}" for n in range(1, 6)
+    ]
+    assert [f.locator for f in result.fragments][:4] == ["/0", "/1", "/2", "/3"]
+    assert result.fragments[3].content == (
+        "F-004 | DEV-01 | Development package update | medium | 2026-12-15 | open"
+    )
+
+
+def test_findings_are_normalized():
+    record = parse_findings(json.dumps([finding()]).encode(), LIMITS).records[0]
+    assert record["finding_code"] == "F-001"
+    assert record["hostname"] == "WEB-01"
+    assert record["title"] == "Patch"
+
+
+def test_duplicate_json_names_are_rejected():
+    data = (FIXTURES / "invalid/duplicate-key.json").read_bytes()
+    assert findings_error(data).code == "duplicate_key"
+    nested = b'[{"a":1,"a":2}]'
+    assert findings_error(nested).code == "duplicate_key"
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_non_finite_numbers_are_rejected(constant):
+    assert findings_error(f'[{{"x":{constant}}}]'.encode()).code == "invalid_file"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"severity": "Critical"},
+        {"severity": "urgent"},
+        {"status": "closed"},
+        {"discovered_on": "2026-13-01"},
+        {"discovered_on": "20261205"},
+        {"discovered_on": "2026-12-05T00:00:00"},
+        {"discovered_on": "1899-12-31"},
+        {"discovered_on": "2101-01-01"},
+        {"discovered_on": 20261205},
+        {"title": "  "},
+        {"title": "x" * 501},
+        {"finding_code": "F 1"},
+        {"finding_code": "F" * 101},
+        {"hostname": ""},
+        {"hostname": 7},
+        {"title": "a\x00b"},
+        {"title": "a\ud800b"},
+    ],
+)
+def test_invalid_finding_values_are_rejected(changes):
+    error = findings_error([finding(), finding(**changes)])
+    assert error.code in ("invalid_record", "invalid_file")
+    assert error.code == "invalid_file" or error.message.startswith("/1:")
+
+
+def test_findings_schema_errors():
+    assert findings_error({"a": 1}).code == "invalid_schema"
+    assert findings_error([]).code == "empty"
+    assert findings_error(b"not json").code == "invalid_file"
+    assert findings_error(b"\xff\xfe").code == "invalid_file"
+    assert findings_error([1]).code == "invalid_record"
+    assert findings_error([{**finding(), "extra": 1}]).code == "invalid_record"
+    missing = finding()
+    del missing["status"]
+    assert findings_error([missing]).code == "invalid_record"
+
+
+def test_findings_duplicates_and_caps():
+    assert findings_error([finding(), finding(finding_code="F-001")]).code == (
+        "duplicate_record"
+    )
+    ok = [finding(), finding(hostname="db-01")]
+    assert (
+        parse_findings(json.dumps(ok).encode(), LIMITS).records[1]["hostname"]
+        == "DB-01"
+    )
+    assert findings_error(ok, {**LIMITS, "max_spreadsheet_rows": 1}).code == (
+        "too_many_records"
+    )
+    assert findings_error(b"[" * 100000, LIMITS).code == "invalid_file"

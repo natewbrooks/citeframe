@@ -70,6 +70,10 @@ are refused, and rows are capped by `MAX_SPREADSHEET_ROWS` for every curated kin
 attributes, no text or children, boolean only `true` or `false`, locators
 `/network/asset[N]`. Read with `defusedxml` (DTDs and entities refused, `unsafe_xml`),
 `MAX_XML_DEPTH`, `MAX_XML_NODES` and `MAX_DECOMPRESSED_BYTES` for the file size.
+`findings_json`: array of objects with exactly `finding_code, hostname, title, severity,
+discovered_on, status`. Duplicate object names, `NaN`/`Infinity`, U+0000 and unpaired
+surrogates are refused. Dates are `YYYY-MM-DD` within 1900 to 2100. Locators are
+zero-based JSON pointers (`/3`). One finding per host and code.
 
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and
