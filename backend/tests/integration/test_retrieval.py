@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from app.constants import RETRIEVAL_TOP_K, VECTOR_DIMENSIONS
 from app.embeddings import EmbeddingError
 from app.errors import ApiError
-from app.ingestion import upload_curated_document
+from app.ingestion import upload_document
 from app.models import Document, SourceFragment
 from app.persistence import import_document
 from app.retrieval import search_passages
@@ -62,7 +62,7 @@ def add(env, label, vectors, profile=PROFILE, index_status="indexed"):
     """A ready PDF whose pages get the given vectors (None for no vector)."""
     engine, store, settings, workspace = env
     data = make_pdf([f"{label} page {n} " * 20 for n in range(len(vectors))])
-    result = upload_curated_document(
+    result = upload_document(
         engine, store, settings, workspace, "pdf", label, io.BytesIO(data)
     )
     import_document(engine, store, settings, result.document_id)

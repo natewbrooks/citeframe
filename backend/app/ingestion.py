@@ -13,6 +13,7 @@ from sqlalchemy import Engine
 from app.constants import GENERAL_KINDS, MEDIA_TYPES
 from app.errors import ApiError
 from app.models import Document, SourceFragment
+from app.policies.deployment_policy import admit_upload, calculate_expiration
 from app.security import contains_unsafe_text
 from app.settings import Settings
 from app.storage import (
@@ -146,7 +147,7 @@ def _busy() -> ApiError:
     return ApiError(409, "operation_busy", "Another operation is running")
 
 
-def upload_curated_document(
+def upload_document(
     engine: Engine,
     store: ObjectStore,
     settings: Settings,
@@ -154,8 +155,13 @@ def upload_curated_document(
     kind: str,
     filename: str,
     stream: BinaryIO,
+    owner: tuple[UUID, str] | None = None,
 ) -> UploadResult:
-    """Reserve a durable row before the object PUT. Personal policy lands in DI-S03."""
+    """Reserve a durable row before the object PUT.
+
+    `owner` is the visitor's `(user_id, consent_version)` for a personal upload. It
+    is charged and capped by the deployment policy and gets an expiry.
+    """
     name = filename.replace("\\", "/").rsplit("/", 1)[-1]
     if (
         kind not in MEDIA_TYPES
@@ -163,6 +169,16 @@ def upload_curated_document(
         or contains_unsafe_text(name)
     ):
         raise ApiError(422, "invalid_request", "Invalid kind or filename")
+    scope = "personal" if owner else "curated"
+    personal_columns = (
+        {
+            "expires_at": calculate_expiration(settings),
+            "consented_at": sa.func.now(),
+            "consent_version": owner[1],
+        }
+        if owner
+        else {}
+    )
     spool, sha256, size = spool_upload(stream, settings.max_upload_bytes)
     try:
         if size == 0:
@@ -176,6 +192,8 @@ def upload_curated_document(
             engine, workspace_id, settings.max_concurrent_operations
         ) as operation:
             with operation.transaction() as connection:
+                if owner:
+                    admit_upload(connection, settings, owner[0], workspace_id, sha256)
                 existing = connection.execute(
                     sa.select(Document.id, Document.document_kind, Document.status)
                     .where(Document.workspace_id == workspace_id)
@@ -195,18 +213,19 @@ def upload_curated_document(
                     sa.insert(Document).values(
                         id=document_id,
                         workspace_id=workspace_id,
-                        workspace_kind="curated",
+                        workspace_kind=scope,
                         filename=name,
                         media_type=MEDIA_TYPES[kind],
                         document_kind=kind,
                         sha256=sha256,
                         size_bytes=size,
-                        storage_key=(key := new_object_key("curated", workspace_id)),
+                        storage_key=(key := new_object_key(scope, workspace_id)),
                         object_state="uncertain",
                         status="reserved",
                         index_status="pending"
                         if kind in GENERAL_KINDS
                         else "not_applicable",
+                        **personal_columns,
                     )
                 )
             try:

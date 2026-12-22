@@ -5,7 +5,7 @@ import io
 import pytest
 import sqlalchemy as sa
 from app.errors import ApiError
-from app.ingestion import upload_curated_document
+from app.ingestion import upload_document
 from app.models import (
     Asset,
     AssetNetwork,
@@ -41,7 +41,7 @@ def store(tmp_path):
 
 
 def load(engine, store, workspace, kind, data):
-    result = upload_curated_document(
+    result = upload_document(
         engine, store, SETTINGS, workspace, kind, "f", io.BytesIO(data)
     )
     return import_document(engine, store, SETTINGS, result.document_id)
@@ -204,7 +204,7 @@ def test_invalid_file_fails_without_rows(migrated_database, workspace, store):
 
 
 def test_lost_original_marks_failed(migrated_database, workspace, store):
-    result = upload_curated_document(
+    result = upload_document(
         migrated_database, store, SETTINGS, workspace, "text", "f", io.BytesIO(b"abc")
     )
     with migrated_database.connect() as connection:

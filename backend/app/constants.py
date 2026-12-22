@@ -78,6 +78,10 @@ INVENTORY_HEADERS = ("hostname", "environment", "owner", "os")
 NETWORK_ATTRIBUTES = ("hostname", "segment", "externally_accessible")
 
 GENERAL_KINDS = ("pdf", "word", "spreadsheet", "text")
+# Visitor uploads: the kind comes from the extension, never from the client.
+PERSONAL_EXTENSIONS = MappingProxyType(
+    {".pdf": "pdf", ".docx": "word", ".xlsx": "spreadsheet", ".txt": "text"}
+)
 # Fragment kind stored for each general document kind.
 GENERAL_FRAGMENT_KINDS = MappingProxyType(
     {

@@ -8,7 +8,7 @@ from app import operator
 from app.embeddings import EmbeddingError
 from app.errors import ApiError
 from app.indexing import index_document, recover_stale_indexing
-from app.ingestion import upload_curated_document
+from app.ingestion import upload_document
 from app.main import create_app
 from app.models import Document, SourceFragment
 from app.persistence import import_document
@@ -45,7 +45,7 @@ def add(env, kind="pdf", data=None):
             sa.text("SELECT id FROM workspaces WHERE kind='curated'")
         ).scalar_one()
     data = data or make_pdf([f"Policy page {n} " * 40 for n in range(3)])
-    result = upload_curated_document(
+    result = upload_document(
         engine, store, settings, workspace, kind, "f", io.BytesIO(data)
     )
     import_document(engine, store, settings, result.document_id)

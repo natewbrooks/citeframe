@@ -8,7 +8,7 @@ from sqlalchemy import Engine
 
 from app.database import create_database_engine
 from app.errors import ApiError
-from app.ingestion import read_original, upload_curated_document
+from app.ingestion import read_original, upload_document
 from app.models import Document, SourceFragment
 from app.persistence import import_document, retry_document
 from app.security import require_admin
@@ -213,7 +213,7 @@ def create_document(
     store: ObjectStore = Depends(get_store),
 ) -> dict:
     settings = request.app.state.settings
-    result = upload_curated_document(
+    result = upload_document(
         engine,
         store,
         settings,

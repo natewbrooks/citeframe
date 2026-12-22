@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from app.constants import NO_EVIDENCE_TEXT
 from app.errors import ApiError
 from app.generation import GenerationError, generate_answer, resolve_documents
-from app.ingestion import upload_curated_document
+from app.ingestion import upload_document
 from app.models import Document, SourceFragment
 from app.persistence import import_document
 from app.seed import curated_workspace_id, seed_curated
@@ -35,7 +35,7 @@ def env(database_url, migrated_database, tmp_path):
     settings = load_settings({"DATABASE_URL": database_url})
     store = LocalObjectStore(tmp_path / "originals")
     seed_curated(migrated_database, store, settings, fixtures)
-    result = upload_curated_document(
+    result = upload_document(
         migrated_database,
         store,
         settings,
