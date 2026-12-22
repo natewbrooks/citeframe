@@ -49,6 +49,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pydantic" },
     { name = "uvicorn" },
 ]
 
@@ -62,6 +63,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = "==0.168.4" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.10" },
+    { name = "pydantic", specifier = "==2.14.4" },
     { name = "uvicorn", specifier = "==0.58.0" },
 ]
 

@@ -1,27 +1,35 @@
 """Process liveness and initial database connectivity readiness."""
 
-import os
-
 import psycopg
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-app = FastAPI(title="Citeframe", version="0.1.0")
+from app.settings import Settings, load_settings
 
 
-@app.get("/api/v1/health/live")
-def get_liveness() -> dict[str, str]:
-    return {"status": "alive"}
+def create_app(settings: Settings) -> FastAPI:
+    application = FastAPI(title="Citeframe", version="0.1.0")
+    application.state.settings = settings
+
+    @application.get("/api/v1/health/live")
+    def get_liveness() -> dict[str, str]:
+        return {"status": "alive"}
+
+    @application.get("/api/v1/health/ready")
+    def get_readiness() -> JSONResponse:
+        if not settings.database_url:
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        try:
+            with psycopg.connect(
+                settings.database_url.get_secret_value(),
+                connect_timeout=settings.database_connect_timeout_seconds,
+            ) as connection:
+                connection.execute("SELECT 1")
+        except psycopg.Error:
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ready"})
+
+    return application
 
 
-@app.get("/api/v1/health/ready")
-def get_readiness() -> JSONResponse:
-    database_url = os.environ.get("DATABASE_URL")
-    if not database_url:
-        return JSONResponse({"status": "unavailable"}, status_code=503)
-    try:
-        with psycopg.connect(database_url, connect_timeout=3) as connection:
-            connection.execute("SELECT 1")
-    except psycopg.Error:
-        return JSONResponse({"status": "unavailable"}, status_code=503)
-    return JSONResponse({"status": "ready"})
+app = create_app(load_settings())
