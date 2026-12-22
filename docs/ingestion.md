@@ -24,7 +24,18 @@ nothing. A crash between PUT and the state commit leaves `reserved/uncertain`, w
 retry resolves.
 
 Multipart text fields with U+0000 or unpaired surrogates return 422 `invalid_text`.
-Personal policy admission and quotas arrive with DI-S03. Parsing arrives with DI-08.
+Personal policy admission and quotas arrive with DI-S03.
+
+Parsing (`backend/app/parsers.py`): `parse_file(kind, data, settings)` runs the parser in
+a child via `run_bounded` (`PARSER_TIMEOUT_SECONDS`, `PARSER_MEMORY_BYTES` address-space
+cap) and returns `Fragment(kind, locator, content)` lists. Persistence arrives with DI-13.
+All parsers clean text with `security.clean_text` (drops U+0000, replaces unpaired
+surrogates). Chunks use `CHUNK_CHARS` with `CHUNK_OVERLAP_CHARS` and never cross a
+section. PDF locators are `page:N#chunk:M`. Page, character or chunk caps
+(`MAX_PDF_PAGES`, `MAX_EXTRACTED_CHARS`, `MAX_DOCUMENT_CHUNKS`) reject the whole file.
+Failures raise `ParseError` with a stable code: `too_many_pages`, `too_much_text`,
+`too_many_chunks`, `encrypted`, `no_text_layer`, `invalid_file`, `parse_timeout`.
 
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
-`backend/tests/integration/test_upload.py`.
+`backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py` (unit) and
+`test_parser_text_storage.py` (integration).
