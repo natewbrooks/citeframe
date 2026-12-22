@@ -37,7 +37,7 @@ can_delete}` and their fragments, download and evidence return 404. Responses ar
 `no-store`. `generation.resolve_documents` is the one function that turns submitted file
 IDs into an allowed list (ready samples plus the visitor's eligible files, empty means
 all, anything else 404), and retrieval and answers take workspace IDs from it. Upload,
-delete and chat routes are not mounted yet.
+chat routes are not mounted yet.
 
 Personal writes need the session cookie, exact Origin and CSRF token. `POST
 /personal/documents` (multipart `file`, `consent_version`) refuses an outdated consent
@@ -48,6 +48,14 @@ when retention is off), then parses to general fragments only, no curated facts.
 `POST /personal/documents/{id}/retry` re-verifies and re-parses. `POST
 /personal/documents/{id}/index` charges one daily AI attempt before the provider call and
 needs live AI. `GET /personal/documents` lists the owner's files.
+
+`DELETE /personal/documents/{id}` (204, repeatable) works on any owned file, expired ones
+included. One transaction marks it `deleting`, sets `index_status=pending` and a null
+profile, drops its vectors and deletes every chat that submitted its ID in
+`query_context.file_ids` or cited one of its fragments, so other chats survive. Then the
+object is deleted (already absent counts) and only afterward the row and fragments, which
+frees the document cap. A storage failure returns 503 and keeps the `deleting` row for a
+retry. Another visitor's ID is a 404.
 
 Tests: `backend/tests/unit/test_session_guards.py`, `integration/test_sessions.py` and
 `integration/test_personal_isolation.py`.
