@@ -6,9 +6,15 @@ import zipfile
 import pytest
 import sqlalchemy as sa
 from app.main import create_app
-from app.models import Document, SourceFragment
+from app.models import (
+    ChatSession,
+    Document,
+    Message,
+    MessageEvidence,
+    SourceFragment,
+)
 from app.settings import load_settings
-from app.storage import LocalObjectStore
+from app.storage import LocalObjectStore, StorageUnavailable
 from fastapi.testclient import TestClient
 from tests.fakes import FakeEmbeddingProvider
 from tests.pdfs import make_pdf
@@ -170,3 +176,135 @@ def test_index_charges_ai_budget_and_indexes_only_own_fragments(
     assert embedded == 1
     stranger, _ = make()
     assert stranger.post(url).status_code == 404
+
+
+def chat(engine, workspace, file_ids=(), fragment=None):
+    """A one-turn chat that submitted `file_ids` and cited `fragment`."""
+    with engine.begin() as connection:
+        session = connection.execute(
+            sa.insert(ChatSession)
+            .values(workspace_id=workspace, workspace_kind="personal", title="t")
+            .returning(ChatSession.id)
+        ).scalar_one()
+        ids = [
+            connection.execute(
+                sa.insert(Message)
+                .values(
+                    workspace_id=workspace,
+                    session_id=session,
+                    sequence=n,
+                    role=role,
+                    content="c",
+                    query_context={"file_ids": [str(f) for f in file_ids]},
+                )
+                .returning(Message.id)
+            ).scalar_one()
+            for n, role in ((1, "user"), (2, "assistant"))
+        ]
+        if fragment:
+            connection.execute(
+                sa.insert(MessageEvidence).values(
+                    message_id=ids[1],
+                    fragment_id=fragment,
+                    workspace_id=workspace,
+                    fragment_workspace_id=workspace,
+                    fragment_workspace_kind="personal",
+                    citation_order=1,
+                )
+            )
+    return session
+
+
+def count(engine, table):
+    with engine.connect() as connection:
+        return connection.execute(
+            sa.select(sa.func.count()).select_from(table)
+        ).scalar_one()
+
+
+class FlakyStore(LocalObjectStore):
+    fail = True
+
+    def delete(self, key):
+        if self.fail:
+            raise StorageUnavailable
+        return super().delete(key)
+
+
+def test_delete_frees_capacity_and_resets_index_state(make, migrated_database):
+    client, application = make(MAX_DOCUMENTS_PER_USER="2")
+    application.state.embedder = FakeEmbeddingProvider()
+    pdf = send(client, "a.pdf", FILES["a.pdf"]).json()["id"]
+    failed = send(client, "b.txt", b"later failed").json()["id"]
+    with migrated_database.begin() as connection:
+        connection.execute(
+            sa.update(Document)
+            .where(Document.id == failed)
+            .values(status="failed", index_status="pending")
+        )
+    assert send(client, "c.txt", b"third").status_code == 409
+    for document in (pdf, failed):
+        reply = client.delete(f"/api/v1/personal/documents/{document}")
+        assert reply.status_code == 204
+        assert client.get(f"/api/v1/personal/documents/{document}").status_code == 404
+    assert count(migrated_database, Document) == 0
+    assert count(migrated_database, SourceFragment) == 0
+    assert list((application.state.store.root).rglob("*")) == [
+        p for p in application.state.store.root.rglob("*") if p.is_dir()
+    ]
+    assert send(client, "c.txt", b"third").status_code == 201
+
+
+def test_delete_removes_only_chats_that_used_the_file_even_if_storage_fails(
+    make, migrated_database, tmp_path
+):
+    client, application = make()
+    application.state.store = store = FlakyStore(tmp_path / "flaky")
+    stranger, _ = make()
+    keep_doc = send(client, "k.txt", b"keep me").json()["id"]
+    doc = send(client, "d.txt", b"delete me").json()["id"]
+    with migrated_database.connect() as connection:
+        workspace = connection.execute(
+            sa.select(Document.workspace_id).where(Document.id == doc)
+        ).scalar_one()
+        fragment = connection.execute(
+            sa.select(SourceFragment.id).where(SourceFragment.document_id == doc)
+        ).scalar_one()
+    by_id = chat(migrated_database, workspace, [doc])
+    by_citation = chat(migrated_database, workspace, [], fragment)
+    survivor = chat(migrated_database, workspace, [keep_doc])
+    url = f"/api/v1/personal/documents/{doc}"
+    assert stranger.delete(url).status_code == 404
+    assert client.delete(url).status_code == 503
+    with migrated_database.connect() as connection:
+        left = set(connection.execute(sa.select(ChatSession.id)).scalars())
+        row = connection.execute(sa.select(Document).where(Document.id == doc)).one()
+    assert left == {survivor} and by_id not in left and by_citation not in left
+    assert (row.status, row.index_status, row.embedding_profile) == (
+        "deleting",
+        "pending",
+        None,
+    )
+    assert client.get(url).json() == {
+        "id": doc,
+        "status": "deleting",
+        "can_delete": True,
+    }
+    store.fail = False
+    assert client.delete(url).status_code == 204
+    assert count(migrated_database, Document) == 1
+
+
+def test_expired_file_can_be_deleted(make, migrated_database):
+    client, _ = make(DOCUMENT_RETENTION_HOURS="6")
+    doc = send(client, "e.txt", b"old").json()["id"]
+    with migrated_database.begin() as connection:
+        connection.execute(
+            sa.update(Document).values(
+                created_at=sa.func.now() - sa.text("interval '2 hours'"),
+                expires_at=sa.func.now() - sa.text("interval '1 hour'"),
+            )
+        )
+    url = f"/api/v1/personal/documents/{doc}"
+    assert client.get(url).json()["status"] == "expired"
+    assert client.delete(url).status_code == 204

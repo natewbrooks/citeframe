@@ -4,6 +4,7 @@ import sqlalchemy as sa
 from app.models import (
     Asset,
     AssetNetwork,
+    ChatSession,
     Document,
     Finding,
     PolicyRule,
@@ -11,7 +12,15 @@ from app.models import (
 )
 from psycopg.conninfo import conninfo_to_dict
 
-FACT_TABLES = (Finding, AssetNetwork, PolicyRule, Asset, SourceFragment, Document)
+FACT_TABLES = (
+    ChatSession,
+    Finding,
+    AssetNetwork,
+    PolicyRule,
+    Asset,
+    SourceFragment,
+    Document,
+)
 
 
 def wipe_curated(engine) -> None:

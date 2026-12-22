@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFil
 from sqlalchemy import Engine
 
 from app.constants import PERSONAL_EXTENSIONS
+from app.deletion import delete_document
 from app.documents import dto, fragment_page, get_engine, get_store, send_original
 from app.embeddings import EmbeddingProvider
 from app.errors import ApiError
@@ -167,6 +168,25 @@ def index_document_route(
     provider: EmbeddingProvider = get_embedder(request)
     index_document(engine, store, settings, provider, document_id, visitor.user_id)
     return owned_body(settings, owned_document(engine, visitor, document_id))
+
+
+@router.delete("/documents/{document_id}", status_code=204)
+def delete_document_route(
+    request: Request,
+    document_id: UUID,
+    visitor: Visitor = Depends(require_csrf),
+    engine: Engine = Depends(get_engine),
+    store: ObjectStore = Depends(get_store),
+) -> Response:
+    owned_document(engine, visitor, document_id)
+    delete_document(
+        engine,
+        store,
+        request.app.state.settings,
+        visitor.workspace_id,
+        document_id,
+    )
+    return Response(status_code=204)
 
 
 @router.get("/documents/{document_id}")
