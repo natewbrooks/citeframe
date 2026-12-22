@@ -9,6 +9,11 @@ VECTOR_DIMENSIONS = 768
 # Bump when the task types or normalization change so old vectors stop matching.
 EMBEDDING_PROFILE_VERSION = "v1"
 
+# Retrieval: passages overall, minimum cosine similarity, and a rough text budget.
+RETRIEVAL_TOP_K = 8
+RETRIEVAL_MIN_SIMILARITY = 0.5
+CHARS_PER_TOKEN = 3
+
 # Distinct advisory lock key namespaces (int4).
 WORKSPACE_LOCK_NAMESPACE = 1
 PERMIT_LOCK_NAMESPACE = 2

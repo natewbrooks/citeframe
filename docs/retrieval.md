@@ -35,3 +35,14 @@ one commit. Any provider or vector error leaves `failed` with no vectors and no 
 
 Admin route: `POST /api/v1/documents/{id}/index` (503 `ai_unavailable` without a model).
 Operator: `python -m app.operator index` (see the runbook).
+
+## Search
+
+`search_passages` (`backend/app/retrieval.py`) embeds the query, then does an exact cosine
+search (no index) over fragments of the supplied document IDs only. A document must be in
+the given workspaces, `ready`, `indexed` with the provider's profile, have a vector and,
+if personal, current consent and no expiry. It returns the top 8 passages (`RETRIEVAL_TOP_K`)
+plus the best passage of every file, each with at least `RETRIEVAL_MIN_SIMILARITY` (0.5, to be
+tuned on the golden set). Total text is capped at `MAX_CONTEXT_TOKENS` times
+`CHARS_PER_TOKEN`. Order is similarity then fragment ID. Each `Passage` carries the fragment
+ID, document ID, filename and locator for citation.

@@ -29,6 +29,10 @@ router = APIRouter(prefix="/api/v1")
 FAILURE_STATUS = {"rate_limited": 429}
 
 
+def embedding_api_error(error: EmbeddingError) -> ApiError:
+    return ApiError(FAILURE_STATUS.get(error.code, 503), error.code, "Embedding failed")
+
+
 def _clear(connection, document_id: UUID) -> None:
     connection.execute(
         sa.update(SourceFragment)
@@ -113,11 +117,7 @@ def index_document(
                         embedding_profile=None,
                         error_code=error.code,
                     )
-                raise ApiError(
-                    FAILURE_STATUS.get(error.code, 503),
-                    error.code,
-                    "Embedding failed",
-                ) from None
+                raise embedding_api_error(error) from None
             with operation.transaction() as connection:
                 connection.execute(
                     sa.update(SourceFragment)
