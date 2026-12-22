@@ -8,6 +8,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.documents import get_engine
 from app.documents import router as documents_router
 from app.errors import install_error_handlers
+from app.queries import effective_as_of
+from app.queries import router as queries_router
 from app.readiness import schema_is_ready
 from app.security import SecurityMiddleware, reject_unsafe_text
 from app.seed import verify_fixtures
@@ -24,6 +26,7 @@ def create_app(settings: Settings) -> FastAPI:
     )
     install_error_handlers(application)
     application.include_router(documents_router)
+    application.include_router(queries_router)
 
     @application.get("/api/v1/health/live")
     def get_liveness() -> dict[str, str]:
@@ -54,6 +57,7 @@ def create_app(settings: Settings) -> FastAPI:
             "is_demo": settings.app_mode == "demo",
             "visitor_workspaces_enabled": settings.visitor_workspaces_available,
             "live_ai_enabled": settings.live_ai_enabled,
+            "effective_as_of": effective_as_of(settings).isoformat(),
             "public_curated_enabled": settings.public_curated_enabled,
             "admin_api_enabled": settings.admin_enabled,
             "current_consent_version": settings.current_consent_version,

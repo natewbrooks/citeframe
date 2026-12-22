@@ -58,6 +58,8 @@ services:
     depends_on:
       test-database:
         condition: service_healthy
+    volumes:
+      - ./fixtures:/fixtures:ro
     read_only: true
     tmpfs:
       - /tmp

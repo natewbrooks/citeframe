@@ -39,3 +39,14 @@ policy is unknown: open findings return null `due_on`, `days_overdue` and `overd
 Resolved findings keep a known `due_on` with null `days_overdue` and `overdue` false.
 `compute_deadline` and the SQL `deadline_columns` (used with a LEFT JOIN to the policy
 rule) share these rules and are tested against each other on PostgreSQL.
+
+Curated reads (`backend/app/queries.py`) follow the same access rule as documents:
+`GET /assets` (`environment`, `hostname`), `GET /findings` (`severity`, `environment`,
+`asset`, `status` open by default or `resolved` or `all`, `overdue`, `as_of`),
+`GET /overview` (`as_of`) and `GET /evidence/{fragment_id}`. Bad filters return 422.
+Lists return `{items, total}` ordered by severity, discovery date and ID (assets by
+hostname). Findings and overview share one query and the deadline SQL, include only
+findings with `discovered_on <= as_of`, and return the effective `as_of`. `overdue=false`
+means known not overdue. Missing network or policy is null. Each row has `sources`
+fragment IDs that resolve through `/evidence`. The default `as_of` is the fixture
+manifest date when `DEMO_FIXTURES_ENABLED`, else the UTC date, also in `/capabilities`.
