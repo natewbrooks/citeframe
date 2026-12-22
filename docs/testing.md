@@ -16,6 +16,9 @@ Install locked tooling with `uv sync --project backend --frozen` and
 Pytest labels tests by unit/integration/live directories and rejects unknown
 markers. An empty required selection fails; Vitest also fails on empty suites.
 Live tests are opt-in and must never call providers from CI.
+Fixture regression has separate locked tooling: install
+`uv pip install --require-hashes -r requirements-fixtures.txt` in a disposable
+environment, then run `python -m unittest discover -s tests -v` there.
 
 Integration runs in a separate non-root test image against Compose's private
 `test-database`, fixed test-only database/user and disposable tmpfs. Unsafe targets
