@@ -109,6 +109,7 @@ def create_app(settings: Settings) -> FastAPI:
             "admin_api_enabled": settings.admin_enabled,
             "current_consent_version": settings.current_consent_version,
             "consent_notice": settings.consent_notice,
+            "privacy_contact_email": settings.privacy_contact_email,
             **effective_limits(settings),
         }
 

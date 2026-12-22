@@ -529,10 +529,51 @@ export interface components {
             max_turns_per_session: number | null;
             /** Max Upload Bytes */
             max_upload_bytes: number | null;
+            /** Privacy Contact Email */
+            privacy_contact_email: string | null;
             /** Public Curated Enabled */
             public_curated_enabled: boolean;
             /** Visitor Workspaces Enabled */
             visitor_workspaces_enabled: boolean;
+        };
+        /**
+         * CuratedDocument
+         * @description Admin readers also get the state fields.
+         */
+        CuratedDocument: {
+            /** Can Retry */
+            can_retry?: boolean | null;
+            /** Created At */
+            created_at: string;
+            /** Document Kind */
+            document_kind: string;
+            /** Error Code */
+            error_code?: string | null;
+            /** Error Detail */
+            error_detail?: string | null;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: string;
+            /** Index Status */
+            index_status?: string | null;
+            /** Is Listed */
+            is_listed: boolean;
+            /** Media Type */
+            media_type: string;
+            /** Object State */
+            object_state?: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Status */
+            status: string;
+        };
+        /** CuratedDocumentList */
+        CuratedDocumentList: {
+            /** Items */
+            items: components["schemas"]["CuratedDocument"][];
+            /** Total */
+            total: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -588,6 +629,8 @@ export interface components {
             id: string;
             /** Index Status */
             index_status?: string | null;
+            /** Is Listed */
+            is_listed?: boolean | null;
             /** Media Type */
             media_type?: string | null;
             /** Size Bytes */
@@ -752,9 +795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CuratedDocumentList"];
                 };
             };
             /** @description Default Response */
@@ -1333,9 +1374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OwnedDocument"];
                 };
             };
             /** @description Default Response */
@@ -1495,9 +1534,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OwnedDocument"];
                 };
             };
             /** @description Default Response */
@@ -1528,9 +1565,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OwnedDocument"];
                 };
             };
             /** @description Default Response */

@@ -16,6 +16,7 @@ CONFIGURED = {
     "VISITOR_WORKSPACES_ENABLED": "true",
     "CURRENT_CONSENT_VERSION": "v1",
     "CONSENT_NOTICE": "notice",
+    "PRIVACY_CONTACT_EMAIL": "privacy@example.com",
     "SESSION_SECRET": "s",
     "CSRF_SECRET": "c",
     "ALLOWED_ORIGIN": ORIGIN,
@@ -63,6 +64,8 @@ def test_capabilities_without_credentials_or_fully_configured():
     assert full["is_demo"] is True and full["current_consent_version"] == "v1"
     assert full["consent_notice"] == "notice" and full["max_documents_per_user"] == 2
     assert "gemini_api_key" not in full
+    assert bare["privacy_contact_email"] is None
+    assert full["privacy_contact_email"] == CONFIGURED["PRIVACY_CONTACT_EMAIL"]
 
 
 @pytest.mark.parametrize("path", ["/api/v1/personal/quota", "/api/v1/nowhere"])

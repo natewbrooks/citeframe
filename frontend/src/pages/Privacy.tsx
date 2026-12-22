@@ -21,6 +21,9 @@ export function Privacy() {
       <p>Confidential, classified, medical, financial or other personal information, or files you don't have permission to share. This demo is for people aged 18 and over.</p>
       <h2>Where it works</h2>
       <p>AI chat and uploads are not available in the European Economic Area, the UK or Switzerland, because Google doesn't allow its free service to be offered there.</p>
+      {caps.privacy_contact_email && (
+        <p><strong>Questions?</strong> {caps.privacy_contact_email}</p>
+      )}
     </>
   );
 }

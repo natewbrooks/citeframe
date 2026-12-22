@@ -84,3 +84,9 @@ test('the privacy page renders the retention hours from the API', async () => {
   open('/privacy');
   expect(await screen.findByText(/each file 6 hours after upload/)).toBeVisible();
 });
+
+test('the privacy page shows the contact address', async () => {
+  serve(demo);
+  open('/privacy');
+  expect(await screen.findByText('privacy@example.com')).toBeVisible();
+});

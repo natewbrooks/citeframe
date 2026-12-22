@@ -218,6 +218,7 @@ class Document(Base):
     expires_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     consented_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     consent_version: Mapped[str | None] = mapped_column(sa.Text)
+    is_listed: Mapped[bool] = mapped_column(sa.Boolean, server_default=sa.false())
 
 
 class SourceFragment(Base):

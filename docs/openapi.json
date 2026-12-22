@@ -199,6 +199,17 @@
             ],
             "title": "Max Upload Bytes"
           },
+          "privacy_contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Contact Email"
+          },
           "public_curated_enabled": {
             "title": "Public Curated Enabled",
             "type": "boolean"
@@ -218,6 +229,7 @@
           "admin_api_enabled",
           "current_consent_version",
           "consent_notice",
+          "privacy_contact_email",
           "max_upload_bytes",
           "max_pdf_pages",
           "max_documents_per_user",
@@ -230,6 +242,131 @@
           "max_turns_per_session"
         ],
         "title": "Capabilities",
+        "type": "object"
+      },
+      "CuratedDocument": {
+        "description": "Admin readers also get the state fields.",
+        "properties": {
+          "can_retry": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Retry"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_kind": {
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "index_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Status"
+          },
+          "is_listed": {
+            "title": "Is Listed",
+            "type": "boolean"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "object_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object State"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "document_kind",
+          "media_type",
+          "size_bytes",
+          "status",
+          "created_at",
+          "is_listed"
+        ],
+        "title": "CuratedDocument",
+        "type": "object"
+      },
+      "CuratedDocumentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CuratedDocument"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "CuratedDocumentList",
         "type": "object"
       },
       "ErrorBody": {
@@ -419,6 +556,17 @@
               }
             ],
             "title": "Index Status"
+          },
+          "is_listed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Listed"
           },
           "media_type": {
             "anyOf": [
@@ -836,9 +984,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Documents Api V1 Documents Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CuratedDocumentList"
                 }
               }
             },
@@ -1692,9 +1838,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Upload Document Route Api V1 Personal Documents Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OwnedDocument"
                 }
               }
             },
@@ -1913,9 +2057,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Index Document Route Api V1 Personal Documents  Document Id  Index Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OwnedDocument"
                 }
               }
             },
@@ -1955,9 +2097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Retry Document Route Api V1 Personal Documents  Document Id  Retry Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OwnedDocument"
                 }
               }
             },

@@ -1,25 +1,72 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { components } from './schema';
 
-export type Capabilities = components['schemas']['Capabilities'];
-export type SessionBody = components['schemas']['SessionBody'];
-export type Quota = components['schemas']['Quota'];
-export type ErrorBody = components['schemas']['ErrorBody'];
+type Schemas = components['schemas'];
+export type Capabilities = Schemas['Capabilities'];
+export type SessionBody = Schemas['SessionBody'];
+export type Quota = Schemas['Quota'];
+export type ErrorBody = Schemas['ErrorBody'];
+export type OwnedDocument = Schemas['OwnedDocument'];
+export type CuratedDocument = Schemas['CuratedDocument'];
+
+export interface Upload { document: OwnedDocument; duplicate: boolean }
+
+/** The session query's CSRF token, which every change must send. */
+function csrfToken(state: unknown): string | null | undefined {
+  return api.endpoints.getSession.select()(state as never).data?.csrf_token;
+}
 
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: fetchBaseQuery({
     baseUrl: new URL('/api/v1', window.location.origin).href,
     credentials: 'include',
+    prepareHeaders: (headers, { getState }) => {
+      const token = csrfToken(getState());
+      if (token) headers.set('X-CSRF-Token', token);
+    },
   }),
+  tagTypes: ['Quota', 'Documents'],
   endpoints: (build) => ({
     getCapabilities: build.query<Capabilities, void>({ query: () => '/capabilities' }),
     getSession: build.query<SessionBody, void>({ query: () => '/session' }),
-    getQuota: build.query<Quota, void>({ query: () => '/personal/quota' }),
+    createSession: build.mutation<SessionBody, string>({
+      query: (consent_version) => ({ url: '/session', method: 'POST', body: { consent_version } }),
+    }),
+    getQuota: build.query<Quota, void>({ query: () => '/personal/quota', providesTags: ['Quota'] }),
+    getSamples: build.query<{ items: CuratedDocument[] }, void>({ query: () => '/documents' }),
+    getOwnDocuments: build.query<{ items: OwnedDocument[] }, void>({
+      query: () => '/personal/documents',
+      providesTags: ['Documents'],
+    }),
+    uploadDocument: build.mutation<Upload, { file: File; consentVersion: string }>({
+      query: ({ file, consentVersion }) => {
+        const body = new FormData();
+        body.set('file', file);
+        body.set('consent_version', consentVersion);
+        return { url: '/personal/documents', method: 'POST', body };
+      },
+      transformResponse: (document: OwnedDocument, meta) => ({
+        document, duplicate: meta?.response?.status === 200,
+      }),
+      invalidatesTags: ['Documents', 'Quota'],
+    }),
+    indexDocument: build.mutation<OwnedDocument, string>({
+      query: (id) => ({ url: `/personal/documents/${id}/index`, method: 'POST' }),
+      invalidatesTags: ['Documents'],
+    }),
+    deleteDocument: build.mutation<void, string>({
+      query: (id) => ({ url: `/personal/documents/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Documents', 'Quota'],
+    }),
   }),
 });
 
-export const { useGetCapabilitiesQuery, useGetSessionQuery, useGetQuotaQuery } = api;
+export const {
+  useGetCapabilitiesQuery, useGetSessionQuery, useCreateSessionMutation, useGetQuotaQuery,
+  useGetSamplesQuery, useGetOwnDocumentsQuery, useUploadDocumentMutation,
+  useIndexDocumentMutation, useDeleteDocumentMutation,
+} = api;
 
 /** The server's error message, or a generic one when the request never got an answer. */
 export function errorMessage(error: unknown): string {
