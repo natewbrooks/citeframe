@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import VECTOR
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.constants import VECTOR_DIMENSIONS
@@ -398,3 +399,114 @@ class PolicyRule(Base):
     source_kind: Mapped[str] = mapped_column(
         sa.Text, server_default=sa.text("'policy_rule'")
     )
+
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+    __table_args__ = (
+        sa.ForeignKeyConstraint(
+            ["workspace_id", "workspace_kind"],
+            ["workspaces.id", "workspaces.kind"],
+            name="fk_chat_sessions_workspace",
+            ondelete="RESTRICT",
+        ),
+        sa.UniqueConstraint("workspace_id", "id", name="uq_chat_sessions_workspace_id"),
+        sa.CheckConstraint("length(title) BETWEEN 1 AND 200", name="ck_chat_title"),
+        sa.CheckConstraint("workspace_kind='personal'", name="ck_chat_personal"),
+        sa.Index("chat_sessions_scope_created", "workspace_id", "created_at", "id"),
+    )
+    id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    workspace_kind: Mapped[str] = mapped_column(sa.Text)
+    title: Mapped[str] = mapped_column(sa.Text)
+    created_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.text("now()")
+    )
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (
+        sa.ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["chat_sessions.workspace_id", "chat_sessions.id"],
+            name="fk_messages_session",
+            ondelete="CASCADE",
+        ),
+        sa.UniqueConstraint(
+            "session_id", "sequence", name="uq_messages_session_sequence"
+        ),
+        sa.UniqueConstraint(
+            "workspace_id", "id", "role", name="uq_messages_workspace_id_role"
+        ),
+        sa.CheckConstraint("sequence >= 1", name="ck_messages_sequence"),
+        sa.CheckConstraint("role IN ('user','assistant')", name="ck_messages_role"),
+        sa.CheckConstraint(
+            "length(content) BETWEEN 1 AND 16000", name="ck_messages_content"
+        ),
+        sa.CheckConstraint(
+            "jsonb_typeof(query_context)='object'", name="ck_messages_query_context"
+        ),
+        sa.CheckConstraint(
+            "(role='user' AND sequence%2=1) OR (role='assistant' AND sequence%2=0)",
+            name="ck_messages_role_sequence",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    session_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    sequence: Mapped[int] = mapped_column(sa.Integer)
+    role: Mapped[str] = mapped_column(sa.Text)
+    content: Mapped[str] = mapped_column(sa.Text)
+    query_context: Mapped[dict] = mapped_column(
+        JSONB, server_default=sa.text("'{}'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), server_default=sa.text("now()")
+    )
+
+
+class MessageEvidence(Base):
+    __tablename__ = "message_evidence"
+    __table_args__ = (
+        sa.ForeignKeyConstraint(
+            ["workspace_id", "message_id", "message_role"],
+            ["messages.workspace_id", "messages.id", "messages.role"],
+            name="fk_message_evidence_message",
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["fragment_workspace_id", "fragment_id"],
+            ["source_fragments.workspace_id", "source_fragments.id"],
+            name="fk_message_evidence_fragment",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["fragment_workspace_id", "fragment_workspace_kind"],
+            ["workspaces.id", "workspaces.kind"],
+            name="fk_message_evidence_workspace",
+            ondelete="RESTRICT",
+        ),
+        sa.UniqueConstraint(
+            "message_id", "citation_order", name="uq_message_evidence_order"
+        ),
+        sa.CheckConstraint("message_role='assistant'", name="ck_message_evidence_role"),
+        sa.CheckConstraint("citation_order >= 1", name="ck_message_evidence_order"),
+        sa.CheckConstraint("length(reason) <= 500", name="ck_message_evidence_reason"),
+        sa.CheckConstraint(
+            "fragment_workspace_id=workspace_id OR fragment_workspace_kind='curated'",
+            name="ck_message_evidence_scope",
+        ),
+        sa.Index("evidence_fragment", "fragment_id"),
+        sa.Index("evidence_fragment_workspace", "fragment_workspace_id"),
+    )
+    message_id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True)
+    fragment_id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    fragment_workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    fragment_workspace_kind: Mapped[str] = mapped_column(sa.Text)
+    message_role: Mapped[str] = mapped_column(
+        sa.Text, server_default=sa.text("'assistant'")
+    )
+    citation_order: Mapped[int] = mapped_column(sa.Integer)
+    reason: Mapped[str | None] = mapped_column(sa.Text)
