@@ -37,3 +37,6 @@ private-artifact checks and image/startup validation on pushes and PRs.
 Document migration tests cover scoped foreign keys, consent/state checks,
 vector dimensions and permitted kinds, fragment cascades, and monotonic DB-clock
 updates. Three nonexpiring personal documents demonstrate there is no SQL demo cap.
+
+Fact migration tests cover typed and workspace-scoped sources, duplicate
+hostname, code and policy keys, missing assets, and blocked source deletion.

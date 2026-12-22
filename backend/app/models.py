@@ -267,3 +267,134 @@ class SourceFragment(Base):
     content: Mapped[str] = mapped_column(sa.Text)
     text_sha256: Mapped[str] = mapped_column(sa.Text)
     embedding: Mapped[list[float] | None] = mapped_column(VECTOR(VECTOR_DIMENSIONS))
+
+
+def source_columns(table, kind):
+    return (
+        sa.ForeignKeyConstraint(
+            ["workspace_id", "source_fragment_id", "source_kind"],
+            [
+                "source_fragments.workspace_id",
+                "source_fragments.id",
+                "source_fragments.kind",
+            ],
+            name=f"fk_{table}_source",
+            ondelete="RESTRICT",
+        ),
+        sa.UniqueConstraint("source_fragment_id", name=f"uq_{table}_source_fragment"),
+        sa.CheckConstraint(f"source_kind='{kind}'", name=f"ck_{table}_source_kind"),
+    )
+
+
+class Asset(Base):
+    __tablename__ = "assets"
+    __table_args__ = (
+        *source_columns("assets", "inventory_row"),
+        sa.UniqueConstraint("workspace_id", "id", name="uq_assets_workspace_id"),
+        sa.UniqueConstraint(
+            "workspace_id", "hostname", name="uq_assets_workspace_hostname"
+        ),
+        sa.CheckConstraint(
+            "hostname ~ '^[A-Z0-9][A-Z0-9.-]{0,252}$'", name="ck_assets_hostname"
+        ),
+        sa.CheckConstraint(
+            "environment IN ('production','development','test','staging')",
+            name="ck_assets_environment",
+        ),
+        sa.CheckConstraint("length(owner) BETWEEN 1 AND 200", name="ck_assets_owner"),
+        sa.CheckConstraint("length(os) BETWEEN 1 AND 200", name="ck_assets_os"),
+    )
+    id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    hostname: Mapped[str] = mapped_column(sa.Text)
+    environment: Mapped[str] = mapped_column(sa.Text)
+    owner: Mapped[str] = mapped_column(sa.Text)
+    os: Mapped[str] = mapped_column(sa.Text)
+    source_fragment_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    source_kind: Mapped[str] = mapped_column(
+        sa.Text, server_default=sa.text("'inventory_row'")
+    )
+
+
+class AssetNetwork(Base):
+    __tablename__ = "asset_network"
+    __table_args__ = (
+        *source_columns("asset_network", "network_row"),
+        sa.ForeignKeyConstraint(
+            ["workspace_id", "asset_id"],
+            ["assets.workspace_id", "assets.id"],
+            name="fk_asset_network_asset",
+            ondelete="RESTRICT",
+        ),
+        sa.CheckConstraint(
+            "length(segment) BETWEEN 1 AND 100", name="ck_asset_network_segment"
+        ),
+    )
+    asset_id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    segment: Mapped[str] = mapped_column(sa.Text)
+    externally_accessible: Mapped[bool] = mapped_column(sa.Boolean)
+    source_fragment_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    source_kind: Mapped[str] = mapped_column(
+        sa.Text, server_default=sa.text("'network_row'")
+    )
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+    __table_args__ = (
+        *source_columns("findings", "finding_row"),
+        sa.ForeignKeyConstraint(
+            ["workspace_id", "asset_id"],
+            ["assets.workspace_id", "assets.id"],
+            name="fk_findings_asset",
+            ondelete="RESTRICT",
+        ),
+        sa.UniqueConstraint("asset_id", "finding_code", name="uq_findings_asset_code"),
+        sa.CheckConstraint(
+            "finding_code ~ '^[A-Z0-9][A-Z0-9.-]{0,99}$'", name="ck_findings_code"
+        ),
+        sa.CheckConstraint("length(title) BETWEEN 1 AND 500", name="ck_findings_title"),
+        sa.CheckConstraint(
+            "severity IN ('critical','high','medium','low')",
+            name="ck_findings_severity",
+        ),
+        sa.CheckConstraint(
+            "discovered_on BETWEEN DATE '1900-01-01' AND DATE '2100-12-31'",
+            name="ck_findings_discovered_on",
+        ),
+        sa.CheckConstraint("status IN ('open','resolved')", name="ck_findings_status"),
+    )
+    id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    asset_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    finding_code: Mapped[str] = mapped_column(sa.Text)
+    title: Mapped[str] = mapped_column(sa.Text)
+    severity: Mapped[str] = mapped_column(sa.Text)
+    discovered_on: Mapped[date] = mapped_column(sa.Date)
+    status: Mapped[str] = mapped_column(sa.Text)
+    source_fragment_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    source_kind: Mapped[str] = mapped_column(
+        sa.Text, server_default=sa.text("'finding_row'")
+    )
+
+
+class PolicyRule(Base):
+    __tablename__ = "policy_rules"
+    __table_args__ = (
+        *source_columns("policy_rules", "policy_rule"),
+        sa.CheckConstraint(
+            "severity IN ('critical','high','medium','low')",
+            name="ck_policy_rules_severity",
+        ),
+        sa.CheckConstraint(
+            "remediation_days BETWEEN 1 AND 3650", name="ck_policy_rules_days"
+        ),
+    )
+    workspace_id: Mapped[UUID] = mapped_column(sa.Uuid, primary_key=True)
+    severity: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    remediation_days: Mapped[int] = mapped_column(sa.Integer)
+    source_fragment_id: Mapped[UUID] = mapped_column(sa.Uuid)
+    source_kind: Mapped[str] = mapped_column(
+        sa.Text, server_default=sa.text("'policy_rule'")
+    )
