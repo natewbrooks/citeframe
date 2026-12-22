@@ -12,7 +12,7 @@ SETTINGS = load_settings(CHUNKS)
 
 def error_code(data, settings=SETTINGS):
     with pytest.raises(ParseError) as error:
-        parse_file("pdf", data, settings)
+        parse_file(data, settings)
     return error.value.code
 
 
@@ -23,7 +23,7 @@ def test_clean_text_removes_nul_and_replaces_surrogates():
 
 def test_pages_become_page_local_chunks():
     words = " ".join(f"w{i:02}" for i in range(60))
-    fragments = parse_file("pdf", make_pdf(["first page", words]), SETTINGS)
+    fragments = parse_file(make_pdf(["first page", words]), SETTINGS)
     assert [f.locator for f in fragments][:2] == ["page:1#chunk:1", "page:2#chunk:1"]
     assert all(f.kind == "pdf" for f in fragments)
     assert fragments[0].content == "first page"
@@ -61,5 +61,5 @@ def test_unreadable_pdfs_are_refused():
 def test_timeout_is_a_parse_error():
     settings = SETTINGS.model_copy(update={"parser_timeout_seconds": 0.001})
     with pytest.raises(ParseError) as error:
-        parse_file("pdf", make_pdf(["a"]), settings)
+        parse_file(make_pdf(["a"]), settings)
     assert error.value.code == "parse_timeout"
