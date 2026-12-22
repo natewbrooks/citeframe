@@ -9,6 +9,8 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
+import yaml
+
 from app.constants import (
     DISCOVERY_DATES,
     ENVIRONMENTS,
@@ -17,6 +19,7 @@ from app.constants import (
     INVENTORY_SHEET,
     KEY_PATTERNS,
     NETWORK_ATTRIBUTES,
+    REMEDIATION_DAYS,
     SEVERITIES,
     STATUSES,
     TEXT_LIMITS,
@@ -230,10 +233,72 @@ def parse_findings(data: bytes, limits: dict[str, int]) -> Curated:
     return Curated(records, fragments)
 
 
+class StrictLoader(yaml.SafeLoader):
+    """Plain mappings and scalars only: no anchors, aliases, tags, merges or repeats."""
+
+    limits: dict[str, int]
+    nodes = depth = 0
+
+    def compose_node(self, parent, index):
+        event = self.peek_event()
+        if isinstance(event, yaml.AliasEvent) or event.anchor or event.tag:
+            raise ParseError("unsafe_yaml", "Anchors, aliases and tags are not allowed")
+        self.nodes, self.depth = self.nodes + 1, self.depth + 1
+        if (
+            self.nodes > self.limits["max_xml_nodes"]
+            or self.depth > self.limits["max_xml_depth"]
+        ):
+            raise ParseError("yaml_too_complex", "File structure is too complex")
+        try:
+            return super().compose_node(parent, index)
+        finally:
+            self.depth -= 1
+
+    def construct_mapping(self, node, deep=False):
+        keys = [key.value for key, _ in node.value]
+        if any(key.tag != "tag:yaml.org,2002:str" for key, _ in node.value):
+            raise ParseError("invalid_schema", "Mapping keys must be plain strings")
+        if len(keys) != len(set(keys)):
+            raise ParseError("duplicate_key", "YAML mapping has a duplicate key")
+        return super().construct_mapping(node, deep)
+
+
+def parse_policy(data: bytes, limits: dict[str, int]) -> Curated:
+    """`rules` mapping of severity to a whole number of remediation days."""
+    if len(data) > limits["max_decompressed_bytes"]:
+        raise ParseError("too_large", "File is larger than allowed")
+    try:
+        loader = StrictLoader(data.decode("utf-8-sig"))
+        loader.limits = limits
+        try:
+            document = loader.get_single_data()
+        finally:
+            loader.dispose()
+    except (yaml.YAMLError, UnicodeDecodeError, RecursionError):
+        raise ParseError("invalid_file", "File could not be read") from None
+    rules = document.get("rules") if isinstance(document, dict) else None
+    if not isinstance(rules, dict) or set(document) != {"rules"}:
+        raise ParseError("invalid_schema", "File must be a rules mapping")
+    if not rules:
+        raise ParseError("empty", "File has no records")
+    records, fragments = [], []
+    for severity, days in rules.items():
+        locator = f"rules.{severity}"
+        low, high = REMEDIATION_DAYS
+        if severity not in SEVERITIES or not (
+            type(days) is int and low <= days <= high
+        ):
+            raise invalid(locator, "rule")
+        records.append({"severity": severity, "remediation_days": days})
+        fragments.append(Fragment("policy_rule", locator, f"{severity} | {days}"))
+    return Curated(records, fragments)
+
+
 PARSERS: dict[str, Callable[[bytes, dict[str, int]], Curated]] = {
     "inventory_xlsx": parse_inventory,
     "network_xml": parse_network,
     "findings_json": parse_findings,
+    "policy_yaml": parse_policy,
 }
 
 
