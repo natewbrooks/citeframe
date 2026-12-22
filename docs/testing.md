@@ -1,0 +1,34 @@
+# Testing
+
+Run from the repository root with Python 3.12, uv, Node 24 and Docker Compose.
+Install locked tooling with `uv sync --project backend --frozen` and
+`npm --prefix frontend ci`.
+
+- Backend unit: `uv run --project backend --frozen pytest backend/tests -m unit`.
+- Backend integration: `make test-integration`.
+- Frontend unit: `npm --prefix frontend run test:unit`.
+- Frontend integration: `npm --prefix frontend run test:integration`.
+- Coverage: append `--cov=app --cov-report=term-missing` to backend unit tests.
+- Build/type check: `npm --prefix frontend run build`.
+- Python lint: `uv run --project backend --frozen ruff check --isolated --select E4,E7,E9,F,I backend/app backend/tests`.
+- Python format: `uv run --project backend --frozen ruff format --isolated --check backend/app backend/tests`.
+
+Pytest labels tests by unit/integration/live directories and rejects unknown
+markers. An empty required selection fails; Vitest also fails on empty suites.
+Live tests are opt-in and must never call providers from CI.
+Fixture regression has separate locked tooling: install
+`uv pip install --require-hashes -r requirements-fixtures.txt` in a disposable
+environment, then run `python -m unittest discover -s tests -v` there.
+
+Integration runs in a separate non-root test image against Compose's private
+`test-database`, fixed test-only database/user and disposable tmpfs. Unsafe targets
+are rejected before connection. No developer/production database URL is accepted.
+Transactions roll back per test; temporary object directories use pytest's
+`tmp_path`. Schema reset and migration checks arrive with the migrations.
+`make stop` removes containers without deleting persistent development volumes.
+
+Provider fakes live only under backend/tests; they record input and return fixed
+responses. They validate orchestration, not model quality. Frontend tests use
+Testing Library and [MSW](https://mswjs.io/guides/integrations/node) with unhandled
+network requests rejected. Separate CI jobs run all four suites, lint/types,
+private-artifact checks and image/startup validation on pushes and PRs.

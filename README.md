@@ -24,6 +24,7 @@ stops the local stack. See [local deployment](docs/deployment.md).
 Use one focused branch and PR per change. Relevant tests must pass before merge.
 Run the private-artifact check with `python scripts/check_private_artifacts.py`.
 Run `make check` for backend checks and the frontend build.
+See [testing](docs/testing.md) for the four isolated suites.
 No provider credentials are required. `make test-db` starts isolated PostgreSQL.
 
 ## Boundaries

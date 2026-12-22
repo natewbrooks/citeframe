@@ -25,4 +25,4 @@ The configured provider token ceiling is conservative; actual model compatibilit
 must be verified when wiring the provider. Frontend limits will come from API
 capabilities, not copied defaults. Existing stored expiries remain unchanged.
 
-Run `uv run --project backend --frozen pytest backend/tests/test_settings.py`.
+Run `uv run --project backend --frozen pytest backend/tests/unit/test_settings.py`.
