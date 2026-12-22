@@ -8,6 +8,7 @@ permissions:
 jobs:
   backend-unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,6 +20,7 @@ jobs:
       - run: uv run --project backend --frozen pytest backend/tests -m unit --cov=app --cov-report=term-missing
   backend-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: make test-integration
@@ -26,6 +28,7 @@ jobs:
         run: docker compose --profile test down
   frontend-unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,6 +40,7 @@ jobs:
       - run: npm --prefix frontend run test:unit
   frontend-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,6 +52,7 @@ jobs:
       - run: npm --prefix frontend run test:integration
   lint-types:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
