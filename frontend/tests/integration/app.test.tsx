@@ -25,6 +25,8 @@ const serve = (caps: Capabilities, jobsLeft: number | null = null) => server.use
   http.get('*/api/v1/personal/quota', () => HttpResponse.json({
     used: 0, limit: 2, daily_uploads_remaining: 10, daily_ai_jobs_remaining: jobsLeft,
     resets_in_seconds: 3600, live_ai_enabled: true })),
+  http.get('*/api/v1/documents', () => HttpResponse.json({ items: [], total: 0 })),
+  http.get('*/api/v1/personal/documents', () => HttpResponse.json({ items: [], total: 0 })),
 );
 const open = (path = '/') => render(
   <MemoryRouter initialEntries={[path]}><App store={makeStore()} /></MemoryRouter>);
