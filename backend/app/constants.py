@@ -19,6 +19,7 @@ KEY_PATTERNS = MappingProxyType(
         "finding_code": re.compile(r"[A-Z0-9][A-Z0-9.-]{0,99}"),
     }
 )
+REMEDIATION_DAYS = (1, 3650)
 STATUSES = ("open", "resolved")
 DISCOVERY_DATES = (datetime.date(1900, 1, 1), datetime.date(2100, 12, 31))
 FINDING_FIELDS = (

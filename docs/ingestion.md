@@ -74,6 +74,11 @@ attributes, no text or children, boolean only `true` or `false`, locators
 discovered_on, status`. Duplicate object names, `NaN`/`Infinity`, U+0000 and unpaired
 surrogates are refused. Dates are `YYYY-MM-DD` within 1900 to 2100. Locators are
 zero-based JSON pointers (`/3`). One finding per host and code.
+`policy_yaml`: `rules` mapping of severity to a whole number of days from 1 to 3650
+(booleans, floats and strings are refused). A `yaml.SafeLoader` subclass (`PyYAML`)
+rejects anchors, aliases, explicit tags (`unsafe_yaml`), duplicate or non-string keys,
+merge keys and multiple documents, and caps depth and nodes with `MAX_XML_DEPTH` and
+`MAX_XML_NODES` (`yaml_too_complex`). Locators are `rules.<severity>`.
 
 Tests: `backend/tests/unit/test_ingestion.py` and, via `make test-integration`,
 `backend/tests/integration/test_upload.py`. Parsers: `test_parsers.py`, `test_office_text_parsers.py` (unit) and

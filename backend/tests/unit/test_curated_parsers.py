@@ -12,6 +12,7 @@ from app.curated import (
     parse_findings,
     parse_inventory,
     parse_network,
+    parse_policy,
 )
 from app.parsers import ParseError, limits_from
 from app.settings import load_settings
@@ -316,3 +317,83 @@ def test_findings_duplicates_and_caps():
         "too_many_records"
     )
     assert findings_error(b"[" * 100000, LIMITS).code == "invalid_file"
+
+
+def policy_error(text, limits=LIMITS):
+    raw = text if isinstance(text, bytes) else text.encode()
+    with pytest.raises(ParseError) as error:
+        parse_policy(raw, limits)
+    return error.value
+
+
+def test_policy_fixture_parses_with_rule_locators():
+    result = parse_curated(
+        "policy_yaml", (FIXTURES / "patch-policy.yaml").read_bytes(), SETTINGS
+    )
+    assert result.records == [
+        {"severity": "critical", "remediation_days": 7},
+        {"severity": "high", "remediation_days": 14},
+        {"severity": "medium", "remediation_days": 30},
+        {"severity": "low", "remediation_days": 90},
+    ]
+    assert result.fragments[0].locator == "rules.critical"
+    assert result.fragments[0].content == "critical | 7"
+
+
+def test_policy_invalid_days_fixture_and_bounds():
+    data = (FIXTURES / "invalid/invalid-days.yaml").read_bytes()
+    assert policy_error(data).message == "rules.critical: rule is invalid"
+    assert parse_policy(b"rules:\n  low: 1\n  high: 3650\n", LIMITS).records
+    for bad in ("0", "3651", "-1", "true", "7.0", '"7"', "null", "[7]", "{a: 1}"):
+        assert policy_error(f"rules:\n  low: {bad}\n").code in (
+            "invalid_record",
+            "invalid_schema",
+        )
+
+
+def test_policy_schema_errors():
+    assert policy_error("rules:\n  urgent: 3\n").code == "invalid_record"
+    assert policy_error("rules:\n  Critical: 3\n").code == "invalid_record"
+    assert policy_error("- a\n").code == "invalid_schema"
+    assert policy_error("").code == "invalid_schema"
+    assert policy_error("rules: {}\n").code == "empty"
+    assert policy_error("rules:\n  low: 1\nother: 2\n").code == "invalid_schema"
+    assert policy_error("rules:\n  1: 2\n").code == "invalid_schema"
+    assert policy_error("rules:\n  <<: {low: 1}\n").code == "invalid_schema"
+    assert policy_error("rules:\n  low: 1\n---\nrules:\n  low: 2\n").code == (
+        "invalid_file"
+    )
+    assert policy_error(b"\xff").code == "invalid_file"
+    assert policy_error("rules: [").code == "invalid_file"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "rules: &a\n  low: 1\nother: *a\n",
+        "rules: &a\n  low: 1\n",
+        "rules:\n  low: *a\n",
+        "rules: !!python/object/apply:os.system [x]\n",
+        "rules: !custom\n  low: 1\n",
+        "rules: !!map\n  low: 1\n",
+        "rules:\n  low: !!int 1\n",
+    ],
+)
+def test_policy_unsafe_yaml_is_rejected(text):
+    assert policy_error(text).code == "unsafe_yaml"
+
+
+def test_policy_duplicate_keys_and_caps():
+    assert policy_error("rules:\n  low: 1\n  low: 2\n").code == "duplicate_key"
+    assert policy_error("rules:\n  low: 1\nrules:\n  low: 2\n").code == "duplicate_key"
+    assert policy_error("rules:\n  low: 1\n", {**LIMITS, "max_xml_depth": 1}).code == (
+        "yaml_too_complex"
+    )
+    assert policy_error("rules:\n  low: 1\n", {**LIMITS, "max_xml_nodes": 2}).code == (
+        "yaml_too_complex"
+    )
+    assert policy_error("rules: {}", {**LIMITS, "max_decompressed_bytes": 3}).code == (
+        "too_large"
+    )
+    deep = "a: " + "[" * 5000
+    assert policy_error(deep).code in ("invalid_file", "yaml_too_complex")
