@@ -40,3 +40,7 @@ updates. Three nonexpiring personal documents demonstrate there is no SQL demo c
 
 Fact migration tests cover typed and workspace-scoped sources, duplicate
 hostname, code and policy keys, missing assets, and blocked source deletion.
+
+Chat migration tests cover personal-only sessions, role and sequence parity,
+assistant-only citations, own or sample evidence, forged foreign workspaces,
+chat cascades and fragment deletion restriction.

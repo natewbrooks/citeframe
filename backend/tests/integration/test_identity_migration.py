@@ -198,4 +198,4 @@ def test_migration_cli_uses_environment_configuration(database_url, migrated_dat
         timeout=30,
         check=True,
     )
-    assert "0003_canonical_facts (head)" in result.stdout
+    assert "0004_chat_provenance (head)" in result.stdout
