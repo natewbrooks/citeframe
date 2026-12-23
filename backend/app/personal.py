@@ -22,7 +22,7 @@ from app.policies.deployment_policy import (
     seconds_until_reset,
 )
 from app.queries import evidence_body
-from app.schemas import OwnedDocumentList, Quota
+from app.schemas import OwnedDocument, OwnedDocumentList, Quota
 from app.security import client_address
 from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
 from app.storage import ObjectStore
@@ -108,7 +108,9 @@ def list_documents(
     return {"items": [owned_body(settings, row) for row in rows], "total": len(rows)}
 
 
-@router.post("/documents")
+@router.post(
+    "/documents", response_model=OwnedDocument, response_model_exclude_unset=True
+)
 def upload_document_route(
     request: Request,
     response: Response,
@@ -148,7 +150,11 @@ def upload_document_route(
     return owned_body(settings, owned_document(engine, visitor, result.document_id))
 
 
-@router.post("/documents/{document_id}/retry")
+@router.post(
+    "/documents/{document_id}/retry",
+    response_model=OwnedDocument,
+    response_model_exclude_unset=True,
+)
 def retry_document_route(
     request: Request,
     document_id: UUID,
@@ -162,7 +168,11 @@ def retry_document_route(
     return owned_body(settings, owned_document(engine, visitor, document_id))
 
 
-@router.post("/documents/{document_id}/index")
+@router.post(
+    "/documents/{document_id}/index",
+    response_model=OwnedDocument,
+    response_model_exclude_unset=True,
+)
 def index_document_route(
     request: Request,
     document_id: UUID,

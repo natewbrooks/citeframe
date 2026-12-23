@@ -11,6 +11,7 @@ from app.errors import ApiError
 from app.ingestion import read_original, upload_document
 from app.models import Document, SourceFragment
 from app.persistence import import_document, retry_document
+from app.schemas import CuratedDocumentList
 from app.security import require_admin
 from app.seed import curated_workspace_id
 from app.settings import Settings
@@ -66,6 +67,7 @@ def dto(doc, admin: bool) -> dict:
         "size_bytes": doc.size_bytes,
         "status": doc.status,
         "created_at": doc.created_at.isoformat(),
+        "is_listed": doc.is_listed,
     }
     if admin:
         out |= {
@@ -143,7 +145,11 @@ def send_original(
     return Response(data, headers=attachment_headers(doc.filename))
 
 
-@router.get("/documents")
+@router.get(
+    "/documents",
+    response_model=CuratedDocumentList,
+    response_model_exclude_unset=True,
+)
 def list_documents(
     request: Request,
     status: str | None = None,

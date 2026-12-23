@@ -69,6 +69,12 @@ def seed_curated(
             import_document(engine, store, settings, result.document_id)
         elif result.status == "failed":
             retry_document(engine, store, settings, result.document_id)
+        with engine.begin() as connection:
+            connection.execute(
+                sa.update(Document)
+                .where(Document.id == result.document_id)
+                .values(is_listed=entry["is_listed"])
+            )
     return [entry["path"] for entry, _ in files]
 
 

@@ -50,6 +50,11 @@ def test_seed_verifies_and_gates_readiness(migrated_database, env):
     seed_curated(migrated_database, store, settings, fixtures)
     assert verify_fixtures(migrated_database, settings, store) == []
     assert ready(settings, store) == 200
+    with migrated_database.connect() as connection:
+        listed = connection.execute(
+            sa.select(Document.filename).where(Document.is_listed)
+        ).scalars()
+    assert sorted(listed) == ["findings.json", "inventory.xlsx"]
 
 
 def test_self_hosted_is_ready_with_empty_curated(migrated_database, env):

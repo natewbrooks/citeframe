@@ -26,6 +26,7 @@ class Capabilities(BaseModel):
     admin_api_enabled: bool
     current_consent_version: str | None
     consent_notice: str | None
+    privacy_contact_email: str | None
     max_upload_bytes: int | None
     max_pdf_pages: int | None
     max_documents_per_user: int | None
@@ -67,8 +68,32 @@ class OwnedDocument(BaseModel):
     expires_at: str | None = None
     index_status: str | None = None
     consent_current: bool | None = None
+    is_listed: bool | None = None
 
 
 class OwnedDocumentList(BaseModel):
     items: list[OwnedDocument]
+    total: int
+
+
+class CuratedDocument(BaseModel):
+    """Admin readers also get the state fields."""
+
+    id: str
+    filename: str
+    document_kind: str
+    media_type: str
+    size_bytes: int
+    status: str
+    created_at: str
+    is_listed: bool
+    object_state: str | None = None
+    index_status: str | None = None
+    error_code: str | None = None
+    error_detail: str | None = None
+    can_retry: bool | None = None
+
+
+class CuratedDocumentList(BaseModel):
+    items: list[CuratedDocument]
     total: int

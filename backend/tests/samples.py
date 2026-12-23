@@ -76,6 +76,7 @@ def write_fixtures(directory):
                 "path": name,
                 "sha256": hashlib.sha256(data).hexdigest(),
                 "document_kind": kind,
+                "is_listed": name in ("findings.json", "inventory.xlsx"),
             }
         )
     (directory / "manifest.json").write_text(json.dumps({"files": entries}))

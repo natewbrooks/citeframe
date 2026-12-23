@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { errorMessage, useGetCapabilitiesQuery } from '../api/client';
+import { FilesPanel } from '../components/FilesPanel';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 
 export function Workspace() {
@@ -9,12 +10,8 @@ export function Workspace() {
   return (
     <>
       <h1>Workspace</h1>
-      <EmptyState title="No files yet">
-        {caps.visitor_workspaces_enabled
-          ? 'Your files and chat will appear here.'
-          : 'Uploads are not enabled on this server. Samples and recorded examples still work.'}
-        {caps.live_ai_enabled ? '' : ' Live AI is not configured.'}
-      </EmptyState>
+      {!caps.live_ai_enabled && <p>Live AI is not configured. Samples and recorded examples still work.</p>}
+      <FilesPanel caps={caps} />
     </>
   );
 }
