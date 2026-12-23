@@ -1,0 +1,32 @@
+name: Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only a run of the default branch head can release.
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every required check passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+            --jq '.check_runs[] | "\(.name)=\(.conclusion)"' > runs.txt
+          for name in lint-types backend-unit backend-integration frontend-unit frontend-integration \
+            fixture-tests private-artifact-check build release 'e2e (demo)' 'e2e (visitor)' 'e2e (default)'; do
+            grep -qxF "$name=success" runs.txt || { echo "required check not green: $name" >&2; exit 1; }
+          done
+      - name: Build the image tagged with the commit
+        run: |
+          docker build --build-arg REVISION="$GITHUB_SHA" -t "citeframe:$GITHUB_SHA" .
+          {
+            echo "revision: $GITHUB_SHA"
+            echo "image id: $(docker image inspect --format '{{.Id}}' "citeframe:$GITHUB_SHA")"
+            echo "label: $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "citeframe:$GITHUB_SHA")"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
