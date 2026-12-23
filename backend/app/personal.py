@@ -22,7 +22,7 @@ from app.policies.deployment_policy import (
     seconds_until_reset,
 )
 from app.queries import evidence_body
-from app.schemas import OwnedDocument, OwnedDocumentList, Quota
+from app.schemas import FragmentList, OwnedDocument, OwnedDocumentList, Quota
 from app.security import client_address
 from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
 from app.storage import ObjectStore
@@ -220,7 +220,7 @@ def get_document(
     )
 
 
-@router.get("/documents/{document_id}/fragments")
+@router.get("/documents/{document_id}/fragments", response_model=FragmentList)
 def get_fragments(
     request: Request,
     document_id: UUID,

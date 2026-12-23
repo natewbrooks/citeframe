@@ -22,3 +22,11 @@ first upload. Uploads are then indexed automatically. Selected file IDs live in 
 `selection` slice and `localStorage` (unreadable or blocked storage means nothing selected, which
 means all files). IDs the server no longer lists are dropped. The Privacy page ends with the
 contact address from `/capabilities`.
+
+## File viewer
+
+`/?file=<id>` opens a file beside the panel. It reads the fragment pages from the sample or own
+route and keeps parsing and indexing apart: a file can have text and no search index. Own files
+offer download, retry for a failed parse and a new index run. `fragment=<id>` marks that location
+when it is on the open page. "Ask only about this file" replaces the selection with that file.
+Summarize arrives with the chat screen.

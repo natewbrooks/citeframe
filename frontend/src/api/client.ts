@@ -8,6 +8,7 @@ export type Quota = Schemas['Quota'];
 export type ErrorBody = Schemas['ErrorBody'];
 export type OwnedDocument = Schemas['OwnedDocument'];
 export type CuratedDocument = Schemas['CuratedDocument'];
+export type FragmentList = Schemas['FragmentList'];
 
 export interface Upload { document: OwnedDocument; duplicate: boolean }
 
@@ -51,6 +52,14 @@ export const api = createApi({
       }),
       invalidatesTags: ['Documents', 'Quota'],
     }),
+    getFragments: build.query<FragmentList, { id: string; own: boolean; offset: number }>({
+      query: ({ id, own, offset }) =>
+        `${own ? '/personal' : ''}/documents/${id}/fragments?offset=${offset}`,
+    }),
+    retryDocument: build.mutation<OwnedDocument, string>({
+      query: (id) => ({ url: `/personal/documents/${id}/retry`, method: 'POST' }),
+      invalidatesTags: ['Documents'],
+    }),
     indexDocument: build.mutation<OwnedDocument, string>({
       query: (id) => ({ url: `/personal/documents/${id}/index`, method: 'POST' }),
       invalidatesTags: ['Documents'],
@@ -64,7 +73,7 @@ export const api = createApi({
 
 export const {
   useGetCapabilitiesQuery, useGetSessionQuery, useCreateSessionMutation, useGetQuotaQuery,
-  useGetSamplesQuery, useGetOwnDocumentsQuery, useUploadDocumentMutation,
+  useGetSamplesQuery, useGetOwnDocumentsQuery, useGetFragmentsQuery, useRetryDocumentMutation, useUploadDocumentMutation,
   useIndexDocumentMutation, useDeleteDocumentMutation,
 } = api;
 
