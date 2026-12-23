@@ -31,3 +31,5 @@ CMD ["sh", "-c", "exec uvicorn e2e_server:app --host 0.0.0.0 --port $PORT --no-p
 
 # Last stage, so a plain build is the release image.
 FROM base AS release
+ARG REVISION=unknown
+LABEL org.opencontainers.image.revision=$REVISION

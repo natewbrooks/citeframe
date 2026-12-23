@@ -53,3 +53,20 @@ python scripts/smoke_release.py --mode self_hosted
 Data lives in the `database_data` and `originals` volumes, so a restart keeps it. CI
 (`release-image.yml`) builds the image, starts both profiles, runs the smoke script, checks
 RHEL and non-root, and restarts the stack.
+
+## CI and release
+
+Every workflow runs on pull requests and on pushes to `main`, so the merged commit is tested
+again. Checks (job names): `lint-types` (lint, format, types, generated API contract),
+`private-artifact-check`, `fixture-tests`, `backend-unit`, `backend-integration`,
+`frontend-unit`, `frontend-integration`, `e2e (demo)`, `e2e (visitor)`, `e2e (default)`,
+`build` (local stack, migrations on a fresh database) and `release` (image build and smoke). A suite that
+collects no tests fails. CI uses fake providers and a throwaway database, so it makes no paid
+calls and never touches a production database.
+
+The manual `Release` workflow (`release.yml`) only runs on `main`. It checks that every check
+above is green for that commit, then builds the image tagged with the commit SHA and labeled
+`org.opencontainers.image.revision`, and prints the image ID. It does not push to a registry.
+Deployment is manual: the owner turns off automatic deploys on the hosting service, and
+branch protection is applied in the repository settings, not by CI. Until it is, merging a
+failing pull request is not blocked.
