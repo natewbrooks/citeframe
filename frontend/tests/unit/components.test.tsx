@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 import type { Quota } from '../../src/api/client';
 import { bannerText } from '../../src/components/DemoBanner';
 import { EvidenceCard } from '../../src/components/EvidenceCard';
+import { overdueText } from '../../src/pages/Findings';
 import { EmptyState, ErrorState, LoadingState } from '../../src/components/StateViews';
 import { demo } from '../fixtures';
 
@@ -45,4 +46,13 @@ test('evidence shows the file, locator and text', () => {
   expect(screen.getByText('findings.json')).toBeVisible();
   expect(screen.getByText('findings[0]')).toBeVisible();
   expect(screen.getByText('F-001')).toBeVisible();
+});
+
+test('deadline wording separates unknown, resolved, on time and overdue', () => {
+  const base = { status: 'open', overdue: true, days_overdue: 3 };
+  expect(overdueText(base)).toBe('3 days overdue');
+  expect(overdueText({ ...base, days_overdue: 1 })).toBe('1 day overdue');
+  expect(overdueText({ ...base, overdue: false, days_overdue: 0 })).toBe('Not overdue');
+  expect(overdueText({ ...base, overdue: null, days_overdue: null })).toBe('Unknown');
+  expect(overdueText({ status: 'resolved', overdue: false, days_overdue: null })).toBe('Resolved');
 });

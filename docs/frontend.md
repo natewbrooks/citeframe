@@ -30,3 +30,12 @@ route and keeps parsing and indexing apart: a file can have text and no search i
 offer download, retry for a failed parse and a new index run. `fragment=<id>` marks that location
 when it is on the open page. "Ask only about this file" replaces the selection with that file.
 Summarize arrives with the chat screen.
+
+## Findings
+
+`/findings` lists curated findings from `GET /findings` with severity, environment, status,
+overdue and as-of filters. Filters go to the server as typed query parameters and any change
+returns to the first page. Deadline wording separates resolved, unknown (no policy), not overdue
+and overdue. Each row opens a drawer that resolves its source IDs through `/evidence`. "Explain
+these results" selects the listed findings and inventory samples, found by document kind, and
+opens the Workspace. There is no export.

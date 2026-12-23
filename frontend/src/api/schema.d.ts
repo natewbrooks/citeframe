@@ -592,6 +592,82 @@ export interface components {
             /** Request Id */
             request_id: string | null;
         };
+        /** Evidence */
+        Evidence: {
+            /** Content */
+            content: string;
+            document: components["schemas"]["EvidenceDocument"];
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Locator */
+            locator: string;
+        };
+        /** EvidenceDocument */
+        EvidenceDocument: {
+            /** Document Kind */
+            document_kind: string;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: string;
+        };
+        /** Finding */
+        Finding: {
+            asset: components["schemas"]["FindingAsset"];
+            /** Days Overdue */
+            days_overdue: number | null;
+            /** Discovered On */
+            discovered_on: string;
+            /** Due On */
+            due_on: string | null;
+            /** Finding Code */
+            finding_code: string;
+            /** Id */
+            id: string;
+            network: components["schemas"]["Network"] | null;
+            /** Overdue */
+            overdue: boolean | null;
+            /** Policy Days */
+            policy_days: number | null;
+            /** Severity */
+            severity: string;
+            sources: components["schemas"]["FindingSources"];
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** FindingAsset */
+        FindingAsset: {
+            /** Environment */
+            environment: string;
+            /** Hostname */
+            hostname: string;
+            /** Id */
+            id: string;
+        };
+        /** FindingList */
+        FindingList: {
+            /** As Of */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["Finding"][];
+            /** Total */
+            total: number;
+        };
+        /** FindingSources */
+        FindingSources: {
+            /** Asset */
+            asset: string;
+            /** Finding */
+            finding: string;
+            /** Network */
+            network: string | null;
+            /** Policy */
+            policy: string | null;
+        };
         /** Fragment */
         Fragment: {
             /** Content */
@@ -627,6 +703,13 @@ export interface components {
             intent?: ("question" | "summarize") | null;
             /** Message */
             message: string;
+        };
+        /** Network */
+        Network: {
+            /** Externally Accessible */
+            externally_accessible: boolean;
+            /** Segment */
+            segment: string;
         };
         /**
          * OwnedDocument
@@ -1045,9 +1128,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Evidence"];
                 };
             };
             /** @description Default Response */
@@ -1066,7 +1147,7 @@ export interface operations {
             query?: {
                 severity?: ("critical" | "high" | "medium" | "low") | null;
                 environment?: ("production" | "development" | "test" | "staging") | null;
-                hostname?: string | null;
+                asset?: string | null;
                 status?: "open" | "resolved" | "all";
                 overdue?: boolean | null;
                 as_of?: string | null;
@@ -1085,9 +1166,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FindingList"];
                 };
             };
             /** @description Default Response */

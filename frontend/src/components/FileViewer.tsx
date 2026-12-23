@@ -12,6 +12,7 @@ import {
   type Capabilities,
 } from '../api/client';
 import { setSelected } from '../selection';
+import { Pager } from './Pager';
 import { EvidenceCard } from './EvidenceCard';
 import { ErrorState, LoadingState } from './StateViews';
 
@@ -89,13 +90,7 @@ function Viewer({ caps }: { caps: Capabilities }) {
           <EvidenceCard filename={name} locator={f.locator} content={f.content} />
         </div>
       ))}
-      {total > pageSize.current && (
-        <p>
-          Showing {offset + 1} to {offset + (fragments.data?.items.length ?? 0)} of {total}.{' '}
-          <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize.current))}>Previous</button>
-          <button type="button" disabled={offset + pageSize.current >= total} onClick={() => setOffset(offset + pageSize.current)}>Next</button>
-        </p>
-      )}
+      <Pager offset={offset} pageSize={pageSize.current} shown={fragments.data?.items.length ?? 0} total={total} onOffset={setOffset} />
     </section>
   );
 }

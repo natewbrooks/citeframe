@@ -33,3 +33,6 @@ footer { padding: var(--space); border-top: 1px solid var(--line); background: v
 .workspace { display: flex; gap: 1.5rem; flex-wrap: wrap; }
 .workspace > * { flex: 1 1 20rem; }
 [aria-current='true'] .evidence { border-color: var(--accent); }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); }

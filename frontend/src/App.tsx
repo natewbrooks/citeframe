@@ -2,7 +2,8 @@ import { Provider } from 'react-redux';
 import { Route, Routes } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
-import { Findings, NotFound, Workspace } from './pages/Pages';
+import { Findings } from './pages/Findings';
+import { NotFound, Workspace } from './pages/Pages';
 import { Privacy } from './pages/Privacy';
 import type { AppStore } from './store';
 
