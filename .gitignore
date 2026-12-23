@@ -19,3 +19,4 @@ coverage/
 .coverage
 coverage.xml
 .vitest/
+test-results/

@@ -17,7 +17,7 @@ jobs:
       - name: Image is RHEL, non-root and carries no tests or fakes
         run: |
           docker compose -f docker-compose.prod.yml exec -T app sh -c \
-            'test "$(id -u)" != 0 && grep -q ^ID=\"rhel\" /etc/os-release && for p in tests app/tests fixtures/invalid; do test ! -e $p; done'
+            'test "$(id -u)" != 0 && grep -q ^ID=\"rhel\" /etc/os-release && for p in tests app/tests fixtures/invalid e2e_server.py e2e; do test ! -e $p; done'
       - run: docker compose -f docker-compose.prod.yml down -v
       - run: printf 'OWNER_PASSWORD=ci-owner\nRUNTIME_PASSWORD=ci-runtime\nAPP_MODE=demo\nSEED_FIXTURES=true\n' > .env
       - run: docker compose -f docker-compose.prod.yml up -d --wait

@@ -7,7 +7,7 @@ COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
 COPY frontend/src src
 RUN npm run build
 
-FROM registry.access.redhat.com/ubi9/python-312@sha256:f6bfdb78d6c235b35071ce01bbbc8ee88137942ad4f6283c237b732c16c91f83
+FROM registry.access.redhat.com/ubi9/python-312@sha256:f6bfdb78d6c235b35071ce01bbbc8ee88137942ad4f6283c237b732c16c91f83 AS base
 WORKDIR /opt/app-root/src
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt
@@ -23,3 +23,11 @@ ENV PORT=8000 STATIC_PATH=/opt/app-root/src/static FIXTURES_PATH=/opt/app-root/s
 HEALTHCHECK --interval=5s --timeout=3s --retries=10 \
   CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/api/v1/health/live')"
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers"]
+
+# Same build with injected provider fakes, for end-to-end tests only.
+FROM base AS e2e
+COPY e2e/server.py e2e_server.py
+CMD ["sh", "-c", "exec uvicorn e2e_server:app --host 0.0.0.0 --port $PORT --no-proxy-headers"]
+
+# Last stage, so a plain build is the release image.
+FROM base AS release

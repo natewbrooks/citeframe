@@ -4,7 +4,8 @@ x-app: &app
   build:
     context: .
     dockerfile: Dockerfile
-  image: citeframe:release
+    target: ${IMAGE_TARGET:-release}
+  image: citeframe:${IMAGE_TARGET:-release}
   env_file:
     - path: .env
       required: false

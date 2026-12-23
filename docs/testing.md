@@ -60,3 +60,14 @@ retrieval hit@k, citation allowlist and expected evidence, claim and evidence ma
 refusal (including no provider call when nothing is retrieved) and deterministic facts compared
 with `fixtures/expected.json`. A pass shows orchestration works. It says nothing about real
 model quality, and no live evaluation is provided.
+
+End-to-end: `make e2e` (or `e2e/run.sh demo|visitor|default`) needs Docker and Playwright's
+Chromium. Each run builds the `e2e` stage of the release `Dockerfile` (same build and migrations,
+real PostgreSQL with pgvector, `e2e/server.py` injecting a fake embedder and generator and a fixed
+region), starts a fresh stack from `e2e/<mode>.env`, runs `frontend/e2e/<mode>.spec.ts` and removes
+the stack. The release stage never contains the fakes. `demo` covers the visitor journey (samples,
+two uploads, third refused, select, summarize, delete, return), isolation between two browsers, an
+invalid file, a provider outage, an exhausted AI budget and an expired file (expiry is forced in
+SQL). `visitor` shows a self-hosted stack keeping more than two files with no expiry, and `default`
+shows the empty self-hosted stack with uploads and AI off. CI runs the three as the `e2e` job, and
+`release-image.yml` separately checks that the release image starts and serves deep links.
