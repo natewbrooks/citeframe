@@ -110,3 +110,57 @@ class Fragment(BaseModel):
 class FragmentList(BaseModel):
     items: list[Fragment]
     total: int
+
+
+class FindingAsset(BaseModel):
+    id: str
+    hostname: str
+    environment: str
+
+
+class Network(BaseModel):
+    segment: str
+    externally_accessible: bool
+
+
+class FindingSources(BaseModel):
+    finding: str
+    asset: str
+    network: str | None
+    policy: str | None
+
+
+class Finding(BaseModel):
+    id: str
+    finding_code: str
+    title: str
+    severity: str
+    status: str
+    discovered_on: str
+    asset: FindingAsset
+    network: Network | None
+    policy_days: int | None
+    due_on: str | None
+    days_overdue: int | None
+    overdue: bool | None
+    sources: FindingSources
+
+
+class FindingList(BaseModel):
+    items: list[Finding]
+    total: int
+    as_of: str
+
+
+class EvidenceDocument(BaseModel):
+    id: str
+    filename: str
+    document_kind: str
+
+
+class Evidence(BaseModel):
+    id: str
+    kind: str
+    locator: str
+    content: str
+    document: EvidenceDocument

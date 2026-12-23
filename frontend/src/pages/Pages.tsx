@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { errorMessage, useGetCapabilitiesQuery } from '../api/client';
 import { FileViewer } from '../components/FileViewer';
 import { FilesPanel } from '../components/FilesPanel';
-import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
+import { ErrorState, LoadingState } from '../components/StateViews';
 
 export function Workspace() {
   const { data: caps, error, isLoading, refetch } = useGetCapabilitiesQuery();
@@ -16,15 +16,6 @@ export function Workspace() {
         <FilesPanel caps={caps} />
         <FileViewer caps={caps} />
       </div>
-    </>
-  );
-}
-
-export function Findings() {
-  return (
-    <>
-      <h1>Findings</h1>
-      <EmptyState title="Findings are not available yet" />
     </>
   );
 }

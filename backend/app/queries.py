@@ -22,6 +22,7 @@ from app.models import (
     PolicyRule,
     SourceFragment,
 )
+from app.schemas import Evidence, FindingList
 from app.seed import curated_workspace_id
 from app.settings import Settings
 
@@ -150,12 +151,12 @@ def findings_query(
     return query, (due_on, days, is_overdue)
 
 
-@router.get("/findings")
+@router.get("/findings", response_model=FindingList)
 def list_findings(
     request: Request,
     severity: Literal[SEVERITIES] | None = None,
     environment: Environment | None = None,
-    asset: str | None = Hostname,
+    asset: str | None = Query(None, min_length=1, max_length=253),
     status: Literal["open", "resolved", "all"] = "open",
     overdue: bool | None = None,
     as_of: datetime.date | None = AsOf,
@@ -276,7 +277,7 @@ def evidence_body(row) -> dict:
     }
 
 
-@router.get("/evidence/{fragment_id}")
+@router.get("/evidence/{fragment_id}", response_model=Evidence)
 def get_evidence(fragment_id: UUID, engine: Engine = Depends(get_engine)) -> dict:
     """A ready curated fragment with its document, else 404."""
     query = (

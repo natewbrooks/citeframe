@@ -428,6 +428,257 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "Evidence": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "document": {
+            "$ref": "#/components/schemas/EvidenceDocument"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "locator",
+          "content",
+          "document"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "EvidenceDocument": {
+        "properties": {
+          "document_kind": {
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "document_kind"
+        ],
+        "title": "EvidenceDocument",
+        "type": "object"
+      },
+      "Finding": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/FindingAsset"
+          },
+          "days_overdue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Overdue"
+          },
+          "discovered_on": {
+            "title": "Discovered On",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "finding_code": {
+            "title": "Finding Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Network"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overdue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue"
+          },
+          "policy_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Days"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/FindingSources"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "finding_code",
+          "title",
+          "severity",
+          "status",
+          "discovered_on",
+          "asset",
+          "network",
+          "policy_days",
+          "due_on",
+          "days_overdue",
+          "overdue",
+          "sources"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "FindingAsset": {
+        "properties": {
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hostname",
+          "environment"
+        ],
+        "title": "FindingAsset",
+        "type": "object"
+      },
+      "FindingList": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "as_of"
+        ],
+        "title": "FindingList",
+        "type": "object"
+      },
+      "FindingSources": {
+        "properties": {
+          "asset": {
+            "title": "Asset",
+            "type": "string"
+          },
+          "finding": {
+            "title": "Finding",
+            "type": "string"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          }
+        },
+        "required": [
+          "finding",
+          "asset",
+          "network",
+          "policy"
+        ],
+        "title": "FindingSources",
+        "type": "object"
+      },
       "Fragment": {
         "properties": {
           "content": {
@@ -532,6 +783,24 @@
           "expected_last_sequence"
         ],
         "title": "MessageRequest",
+        "type": "object"
+      },
+      "Network": {
+        "properties": {
+          "externally_accessible": {
+            "title": "Externally Accessible",
+            "type": "boolean"
+          },
+          "segment": {
+            "title": "Segment",
+            "type": "string"
+          }
+        },
+        "required": [
+          "segment",
+          "externally_accessible"
+        ],
+        "title": "Network",
         "type": "object"
       },
       "OwnedDocument": {
@@ -1347,9 +1616,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Evidence Api V1 Evidence  Fragment Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Evidence"
                 }
               }
             },
@@ -1419,7 +1686,7 @@
           },
           {
             "in": "query",
-            "name": "hostname",
+            "name": "asset",
             "required": false,
             "schema": {
               "anyOf": [
@@ -1432,7 +1699,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Hostname"
+              "title": "Asset"
             }
           },
           {
@@ -1515,9 +1782,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Findings Api V1 Findings Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FindingList"
                 }
               }
             },
