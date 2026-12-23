@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { errorMessage, useGetCapabilitiesQuery } from '../api/client';
+import { Chat } from '../components/Chat';
 import { FileViewer } from '../components/FileViewer';
 import { FilesPanel } from '../components/FilesPanel';
 import { ErrorState, LoadingState } from '../components/StateViews';
@@ -15,6 +16,7 @@ export function Workspace() {
       <div className="workspace">
         <FilesPanel caps={caps} />
         <FileViewer caps={caps} />
+        <Chat caps={caps} />
       </div>
     </>
   );

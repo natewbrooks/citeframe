@@ -85,7 +85,7 @@ test('an unknown route shows a clear 404 with a way back', async () => {
 test('the privacy page renders the retention hours from the API', async () => {
   serve(demo);
   open('/privacy');
-  expect(await screen.findByText(/each file 6 hours after upload/)).toBeVisible();
+  expect(await screen.findByText(/each file 6 hours after upload, and it is then removed from our storage, normally within 15 minutes.*6 hours without activity/)).toBeVisible();
 });
 
 test('the privacy page shows the contact address', async () => {

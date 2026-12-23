@@ -36,3 +36,8 @@ footer { padding: var(--space); border-top: 1px solid var(--line); background: v
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+
+.message { padding: 0.75rem; margin: 0.5rem 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.message.user { border-color: var(--accent); }
+.chip { display: inline-block; margin: 0 0.5rem 0.25rem 0; padding: 0.125rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.875rem; }
+textarea { display: block; width: 100%; box-sizing: border-box; min-height: 4rem; }

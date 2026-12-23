@@ -11,12 +11,13 @@ from app.constants import DEMO_EXAMPLES
 from app.documents import curated_reader, get_engine
 from app.models import Asset, Finding, SourceFragment
 from app.queries import SEVERITY_RANK, effective_as_of, findings_query
+from app.schemas import DemoExampleList
 from app.seed import curated_workspace_id, verify_fixtures
 
 router = APIRouter(prefix="/api/v1/demo", dependencies=[Depends(curated_reader)])
 
 
-@router.get("/examples")
+@router.get("/examples", response_model=DemoExampleList)
 def list_examples(request: Request, engine: Engine = Depends(get_engine)) -> dict:
     """Examples whose pinned fixture hash and result set still match, else none.
 

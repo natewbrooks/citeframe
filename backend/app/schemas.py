@@ -37,6 +37,8 @@ class Capabilities(BaseModel):
     daily_ai_jobs_global: int | None
     max_chat_sessions: int | None
     max_turns_per_session: int | None
+    session_ttl_hours: int | None
+    cleanup_interval_minutes: int | None
 
 
 class SessionBody(BaseModel):
@@ -164,3 +166,87 @@ class Evidence(BaseModel):
     locator: str
     content: str
     document: EvidenceDocument
+
+
+class ChatSession(BaseModel):
+    id: str
+    title: str
+    created_at: str
+
+
+class ChatSessionList(BaseModel):
+    items: list[ChatSession]
+    total: int
+
+
+class Fact(BaseModel):
+    """A computed finding or asset row. Fields beyond `type` and `sources` vary."""
+
+    type: Literal["finding", "asset"]
+    hostname: str
+    environment: str | None = None
+    owner: str | None = None
+    os: str | None = None
+    finding_code: str | None = None
+    title: str | None = None
+    severity: str | None = None
+    due_on: str | None = None
+    days_overdue: int | None = None
+    overdue: bool | None = None
+    sources: dict[str, str]
+
+
+class ChatMessage(BaseModel):
+    id: str
+    sequence: int
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: str
+    citations: list[str]
+    facts: list[Fact]
+
+
+class ChatMessageList(BaseModel):
+    items: list[ChatMessage]
+    last_sequence: int
+
+
+class ChatTurn(BaseModel):
+    message: ChatMessage
+    last_sequence: int
+
+
+class RecordedExample(BaseModel):
+    label: str
+    text: str
+
+
+class DemoFixture(BaseModel):
+    path: str
+    sha256: str
+
+
+class DemoFact(BaseModel):
+    finding_code: str
+    title: str
+    severity: str
+    hostname: str
+    due_on: str | None
+    days_overdue: int | None
+    source: str
+    locator: str | None
+
+
+class DemoExample(BaseModel):
+    id: str
+    question: str
+    filters: dict[str, str | bool | int]
+    as_of: str
+    fixture: DemoFixture
+    facts: list[DemoFact]
+    recorded_example: RecordedExample
+
+
+class DemoExampleList(BaseModel):
+    items: list[DemoExample]
+    total: int

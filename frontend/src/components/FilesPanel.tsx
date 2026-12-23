@@ -90,7 +90,7 @@ export function FilesPanel({ caps }: { caps: Capabilities }) {
   const sampleRows: Row[] = (samples.data?.items ?? [])
     .filter((d) => d.is_listed)
     .map((d) => ({ id: d.id, name: d.filename, status: d.status === 'ready' ? 'Ready' : d.status, selectable: d.status === 'ready' }));
-  const ownRows: Row[] = (own.data?.items ?? []).map((d) => ({
+  const ownRows: Row[] = (own.currentData?.items ?? []).map((d) => ({
     id: d.id, name: d.filename ?? 'Removed file', status: ownStatus(d), expiresAt: d.expires_at,
     selectable: d.status === 'ready',
   }));
@@ -98,10 +98,10 @@ export function FilesPanel({ caps }: { caps: Capabilities }) {
   const loaded = (samples.isSuccess || samples.isUninitialized) && (own.isSuccess || own.isUninitialized);
   useEffect(() => { if (loaded) dispatch(keepOnly(listed)); }, [loaded, listed.join(',')]);
 
-  const used = quota.data?.used ?? ownRows.length;
-  const limit = quota.data?.limit ?? caps.max_documents_per_user;
+  const used = quota.currentData?.used ?? ownRows.length;
+  const limit = quota.currentData?.limit ?? caps.max_documents_per_user;
   const atLimit = limit !== null && used >= limit;
-  const dailyDone = quota.data?.daily_uploads_remaining === 0;
+  const dailyDone = quota.currentData?.daily_uploads_remaining === 0;
   const total = sampleRows.filter((r) => r.selectable).length + ownRows.filter((r) => r.selectable).length;
 
   async function send(file: File, consentVersion: string) {

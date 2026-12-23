@@ -31,6 +31,8 @@ PUBLIC_LIMITS = (
     "daily_ai_jobs_global",
     "max_chat_sessions",
     "max_turns_per_session",
+    "session_ttl_hours",
+    "cleanup_interval_minutes",
 )
 
 

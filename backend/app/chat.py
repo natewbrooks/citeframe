@@ -29,6 +29,8 @@ from app.indexing import get_embedder
 from app.ingestion import _busy
 from app.models import ChatSession, Document, Message, MessageEvidence, SourceFragment
 from app.policies.deployment_policy import reserve_usage
+from app.schemas import ChatMessageList, ChatSessionList, ChatTurn
+from app.schemas import ChatSession as ChatSessionBody
 from app.security import client_address
 from app.seed import curated_workspace_id
 from app.sessions import Visitor, require_csrf, require_enabled, require_visitor
@@ -373,7 +375,7 @@ def get_generator(request: Request) -> GenerationProvider:
     return state.generator
 
 
-@router.post("/sessions", status_code=201)
+@router.post("/sessions", status_code=201, response_model=ChatSessionBody)
 def create_session_route(
     body: SessionRequest,
     request: Request,
@@ -385,7 +387,7 @@ def create_session_route(
     )
 
 
-@router.get("/sessions")
+@router.get("/sessions", response_model=ChatSessionList)
 def list_sessions_route(
     visitor: Visitor = Depends(require_visitor),
     engine: Engine = Depends(get_engine),
@@ -403,7 +405,7 @@ def delete_session_route(
     return Response(status_code=204)
 
 
-@router.get("/sessions/{session_id}/messages")
+@router.get("/sessions/{session_id}/messages", response_model=ChatMessageList)
 def list_messages_route(
     session_id: UUID,
     request: Request,
@@ -422,7 +424,7 @@ def list_messages_route(
     )
 
 
-@router.post("/sessions/{session_id}/messages")
+@router.post("/sessions/{session_id}/messages", response_model=ChatTurn)
 def send_message_route(
     session_id: UUID,
     body: MessageRequest,

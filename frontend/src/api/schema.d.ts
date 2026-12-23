@@ -494,6 +494,8 @@ export interface components {
         Capabilities: {
             /** Admin Api Enabled */
             admin_api_enabled: boolean;
+            /** Cleanup Interval Minutes */
+            cleanup_interval_minutes: number | null;
             /** Consent Notice */
             consent_notice: string | null;
             /** Current Consent Version */
@@ -533,8 +535,59 @@ export interface components {
             privacy_contact_email: string | null;
             /** Public Curated Enabled */
             public_curated_enabled: boolean;
+            /** Session Ttl Hours */
+            session_ttl_hours: number | null;
             /** Visitor Workspaces Enabled */
             visitor_workspaces_enabled: boolean;
+        };
+        /** ChatMessage */
+        ChatMessage: {
+            /** Citations */
+            citations: string[];
+            /** Content */
+            content: string;
+            /** Created At */
+            created_at: string;
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+            /** Id */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Sequence */
+            sequence: number;
+        };
+        /** ChatMessageList */
+        ChatMessageList: {
+            /** Items */
+            items: components["schemas"]["ChatMessage"][];
+            /** Last Sequence */
+            last_sequence: number;
+        };
+        /** ChatSession */
+        ChatSession: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** ChatSessionList */
+        ChatSessionList: {
+            /** Items */
+            items: components["schemas"]["ChatSession"][];
+            /** Total */
+            total: number;
+        };
+        /** ChatTurn */
+        ChatTurn: {
+            /** Last Sequence */
+            last_sequence: number;
+            message: components["schemas"]["ChatMessage"];
         };
         /**
          * CuratedDocument
@@ -575,6 +628,56 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** DemoExample */
+        DemoExample: {
+            /** As Of */
+            as_of: string;
+            /** Facts */
+            facts: components["schemas"]["DemoFact"][];
+            /** Filters */
+            filters: {
+                [key: string]: string | boolean | number;
+            };
+            fixture: components["schemas"]["DemoFixture"];
+            /** Id */
+            id: string;
+            /** Question */
+            question: string;
+            recorded_example: components["schemas"]["RecordedExample"];
+        };
+        /** DemoExampleList */
+        DemoExampleList: {
+            /** Items */
+            items: components["schemas"]["DemoExample"][];
+            /** Total */
+            total: number;
+        };
+        /** DemoFact */
+        DemoFact: {
+            /** Days Overdue */
+            days_overdue: number | null;
+            /** Due On */
+            due_on: string | null;
+            /** Finding Code */
+            finding_code: string;
+            /** Hostname */
+            hostname: string;
+            /** Locator */
+            locator: string | null;
+            /** Severity */
+            severity: string;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
+        /** DemoFixture */
+        DemoFixture: {
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256: string;
+        };
         /** ErrorBody */
         ErrorBody: {
             error: components["schemas"]["ErrorDetail"];
@@ -612,6 +715,41 @@ export interface components {
             filename: string;
             /** Id */
             id: string;
+        };
+        /**
+         * Fact
+         * @description A computed finding or asset row. Fields beyond `type` and `sources` vary.
+         */
+        Fact: {
+            /** Days Overdue */
+            days_overdue?: number | null;
+            /** Due On */
+            due_on?: string | null;
+            /** Environment */
+            environment?: string | null;
+            /** Finding Code */
+            finding_code?: string | null;
+            /** Hostname */
+            hostname: string;
+            /** Os */
+            os?: string | null;
+            /** Overdue */
+            overdue?: boolean | null;
+            /** Owner */
+            owner?: string | null;
+            /** Severity */
+            severity?: string | null;
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            };
+            /** Title */
+            title?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "finding" | "asset";
         };
         /** Finding */
         Finding: {
@@ -763,6 +901,13 @@ export interface components {
             /** Used */
             used: number;
         };
+        /** RecordedExample */
+        RecordedExample: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
         /** SessionBody */
         SessionBody: {
             /** Authenticated */
@@ -862,9 +1007,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DemoExampleList"];
                 };
             };
             /** @description Default Response */
@@ -1270,9 +1413,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ChatSessionList"];
                 };
             };
             /** @description Default Response */
@@ -1305,9 +1446,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ChatSession"];
                 };
             };
             /** @description Default Response */
@@ -1370,9 +1509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ChatMessageList"];
                 };
             };
             /** @description Default Response */
@@ -1407,9 +1544,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ChatTurn"];
                 };
             };
             /** @description Default Response */

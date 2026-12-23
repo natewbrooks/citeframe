@@ -16,7 +16,7 @@ export function Privacy() {
       <h2>What we do with it</h2>
       <p>We show your files, answer your questions and keep the demo working. We don't sell it, use it for advertising, train AI with it ourselves, or share it with anyone other than Google and Railway.</p>
       <h2>When it is deleted</h2>
-      <p>{hours === null ? 'Files are kept until you delete them.' : `You lose access to each file ${hours} hours after upload, and it is then removed from our storage.`} Deleting a file yourself starts removal straight away. Chats that used a removed file are removed with it. Our hosting provider may keep standard technical logs, such as IP addresses. We can't delete anything Google has already received.</p>
+      <p>{hours === null ? 'Files are kept until you delete them.' : `You lose access to each file ${hours} hours after upload, and it is then removed from our storage, normally within ${caps.cleanup_interval_minutes} minutes.`} Deleting a file yourself starts removal straight away. Chats that used a removed file are removed with it. Other chats are removed after {caps.session_ttl_hours} hours without activity. Usage counts without any content may be kept longer to enforce limits. Our hosting provider may keep standard technical logs, such as IP addresses. We can't delete anything Google has already received.</p>
       <h2>Do not upload</h2>
       <p>Confidential, classified, medical, financial or other personal information, or files you don't have permission to share. This demo is for people aged 18 and over.</p>
       <h2>Where it works</h2>
