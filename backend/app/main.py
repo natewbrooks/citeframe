@@ -2,11 +2,14 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import psycopg
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException
 
 from app.chat import router as chat_router
 from app.cleanup import cleanup_loop
@@ -27,6 +30,21 @@ from app.security import SecurityMiddleware, reject_unsafe_text
 from app.seed import verify_fixtures
 from app.sessions import router as sessions_router
 from app.settings import Settings, load_settings
+
+
+class SinglePageFiles(StaticFiles):
+    """Built frontend. Unknown paths get `index.html`, but never under `/api`."""
+
+    async def get_response(self, path, scope):
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(404)
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as error:
+            if error.status_code != 404:
+                raise
+            return await super().get_response("index.html", scope)
+
 
 ERROR_RESPONSES = {"default": {"model": ErrorBody}}
 
@@ -113,6 +131,8 @@ def create_app(settings: Settings) -> FastAPI:
             **effective_limits(settings),
         }
 
+    if settings.static_path:
+        application.mount("/", SinglePageFiles(directory=Path(settings.static_path)))
     return application
 
 

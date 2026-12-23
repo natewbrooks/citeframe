@@ -82,6 +82,7 @@ class Settings(BaseModel):
     storage_backend: Literal["local", "s3"]
     local_storage_path: str
     fixtures_path: str
+    static_path: str | None
     storage_timeout_seconds: Positive
     storage_max_retries: Nonnegative
     s3_endpoint: str | None
