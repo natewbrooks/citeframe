@@ -109,7 +109,9 @@ test('no upload is sent before the notice is accepted, then session, upload and 
     }),
   );
   open();
-  await userEvent.upload(await screen.findByLabelText('Upload a file'), file());
+  const input = await screen.findByLabelText('Upload a file');
+  await waitFor(() => expect(input).toBeEnabled());
+  await userEvent.upload(input, file());
   const notice = await screen.findByRole('region', { name: 'Privacy notice' });
   expect(notice).toHaveTextContent('We delete each file 6 hours after upload');
   expect(calls).toEqual([]);
@@ -123,7 +125,9 @@ test('declining the notice sends nothing', async () => {
   authenticated = false;
   serve();
   open();
-  await userEvent.upload(await screen.findByLabelText('Upload a file'), file());
+  const input = await screen.findByLabelText('Upload a file');
+  await waitFor(() => expect(input).toBeEnabled());
+  await userEvent.upload(input, file());
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('region', { name: 'Privacy notice' })).toBeNull();
   expect(calls).toEqual([]);
@@ -137,6 +141,7 @@ test('an upload failure and a duplicate show a message', async () => {
     : HttpResponse.json(mine('o1', 'notes.txt'), { status })));
   open();
   const input = await screen.findByLabelText('Upload a file');
+  await waitFor(() => expect(input).toBeEnabled());
   await userEvent.upload(input, file('bad.exe'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported file type');
   status = 200;

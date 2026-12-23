@@ -173,7 +173,7 @@ export function FilesPanel({ caps }: { caps: Capabilities }) {
               Upload a file
               <input
                 type="file"
-                disabled={atLimit || dailyDone}
+                disabled={atLimit || dailyDone || session.isLoading}
                 onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }}
               />
             </label>
