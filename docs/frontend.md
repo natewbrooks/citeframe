@@ -51,3 +51,11 @@ first question shows the privacy notice, then creates the session. Server errors
 labeled as not live. The Gemini notice is always under the input. Private queries read
 `currentData`, so a lost session (a 401 on send refetches it) clears them from view. Deleting a
 file reloads the chat list because the server removes the chats that used it.
+
+## Polish
+
+New chats are titled from the first question (trimmed to 60 characters, set by the server).
+Focus rings use the accent color, long text wraps, and a status line shows while an answer is
+pending. The e2e suite checks 1440x900 and 390x844 for horizontal overflow and focus outlines.
+Request size, timeouts, concurrency and daily caps are enforced by the server (see
+[config](config.md)) and log lines carry only the request ID, method and path.

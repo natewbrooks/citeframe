@@ -11,6 +11,7 @@ from sqlalchemy import Connection, Engine
 
 from app.constants import (
     CHARS_PER_TOKEN,
+    CHAT_TITLE_CHARS,
     HISTORY_SHARE,
     MAX_MESSAGE_CHARS,
     MAX_REQUESTED_FILES,
@@ -312,6 +313,14 @@ def _answer_turn(
                 ),
             ],
         )
+        if expected_last_sequence == 0:
+            connection.execute(
+                sa.update(ChatSession)
+                .where(
+                    ChatSession.id == session_id, ChatSession.title == NEW_CHAT_TITLE
+                )
+                .values(title=" ".join(message.split())[:CHAT_TITLE_CHARS])
+            )
         fragments = connection.execute(
             sa.select(
                 SourceFragment.id, SourceFragment.workspace_id, Document.workspace_kind

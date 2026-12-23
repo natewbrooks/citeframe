@@ -198,6 +198,7 @@ export function Chat({ caps }: { caps: Capabilities }) {
       {messages.isError && <p role="alert">{errorMessage(messages.error)}</p>}
       {active && messages.currentData?.items.map((m) => <Message key={m.id} message={m} />)}
       {asking && <article className="message user" aria-label="Your question"><strong>You</strong><p>{asking}</p></article>}
+      {asking && <p role="status">Answering...</p>}
       {recorded && (
         <article className="message" aria-label="Recorded example">
           <strong>{recorded.recorded_example.label}</strong>
