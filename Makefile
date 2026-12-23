@@ -1,4 +1,4 @@
-.PHONY: dev stop test-db test-unit test-integration migrate check api-contract api-check
+.PHONY: dev stop test-db test-unit test-integration migrate check api-contract api-check e2e
 
 dev:
 	docker compose up --build -d --wait database backend frontend
@@ -39,3 +39,10 @@ check:
 	npm --prefix frontend run test:unit
 	npm --prefix frontend run test:integration
 	npm --prefix frontend run build
+
+e2e:
+	npm --prefix frontend ci
+	npm --prefix frontend exec -- playwright install chromium
+	e2e/run.sh demo
+	e2e/run.sh visitor
+	e2e/run.sh default

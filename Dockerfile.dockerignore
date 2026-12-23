@@ -12,6 +12,7 @@
 !fixtures/inventory.xlsx
 !fixtures/network.xml
 !fixtures/patch-policy.yaml
+!e2e/server.py
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/index.html
