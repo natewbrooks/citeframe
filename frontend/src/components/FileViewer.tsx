@@ -11,6 +11,7 @@ import {
   useRetryDocumentMutation,
   type Capabilities,
 } from '../api/client';
+import { requestSummary } from '../chat';
 import { setSelected } from '../selection';
 import { Pager } from './Pager';
 import { EvidenceCard } from './EvidenceCard';
@@ -36,7 +37,7 @@ function Viewer({ caps }: { caps: Capabilities }) {
   const [retry] = useRetryDocumentMutation();
   const [index] = useIndexDocumentMutation();
   const sample = samples.data?.items.find((d) => d.id === id);
-  const mine = own.data?.items.find((d) => d.id === id);
+  const mine = own.currentData?.items.find((d) => d.id === id);
   const readable = (sample ?? mine)?.status === 'ready';
   const fragments = useGetFragmentsQuery(
     { id: id ?? '', own: !sample, offset }, { skip: !id || !readable });
@@ -66,6 +67,13 @@ function Viewer({ caps }: { caps: Capabilities }) {
       {!readable && <p>{mine?.status === 'failed' ? 'This file could not be read.' : `This file is ${mine?.status}.`}</p>}
       <button type="button" disabled={!readable} onClick={() => dispatch(setSelected([id]))}>
         Ask only about this file
+      </button>
+      <button
+        type="button"
+        disabled={!readable || !caps.live_ai_enabled}
+        onClick={() => { dispatch(setSelected([id])); dispatch(requestSummary()); }}
+      >
+        Summarize
       </button>
       {mine && (
         <>

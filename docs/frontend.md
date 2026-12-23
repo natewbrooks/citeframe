@@ -29,7 +29,7 @@ contact address from `/capabilities`.
 route and keeps parsing and indexing apart: a file can have text and no search index. Own files
 offer download, retry for a failed parse and a new index run. `fragment=<id>` marks that location
 when it is on the open page. "Ask only about this file" replaces the selection with that file.
-Summarize arrives with the chat screen.
+"Summarize" selects that file and has the chat send a summarize request.
 
 ## Findings
 
@@ -39,3 +39,15 @@ returns to the first page. Deadline wording separates resolved, unknown (no poli
 and overdue. Each row opens a drawer that resolves its source IDs through `/evidence`. "Explain
 these results" selects the listed findings and inventory samples, found by document kind, and
 opens the Workspace. There is no export.
+
+## Chat
+
+The chat sits beside the files panel and sends the selected file IDs, or an empty list (every file)
+when none are selected. Chats and messages come from the server, so a reload restores the list, the
+last open chat (ID in `localStorage`, else the newest) and the selection. Each answer shows the AI
+prose, its computed facts table and citation chips that open the cited fragment in the viewer. The
+first question shows the privacy notice, then creates the session. Server errors (404, 409, 422,
+429, 503) show the server message. With live AI off, suggested questions show recorded examples
+labeled as not live. The Gemini notice is always under the input. Private queries read
+`currentData`, so a lost session (a 401 on send refetches it) clears them from view. Deleting a
+file reloads the chat list because the server removes the chats that used it.

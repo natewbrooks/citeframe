@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { api } from './api/client';
+import { summaryRequest } from './chat';
 import { saveSelection, selection } from './selection';
 
 export function makeStore() {
   const store = configureStore({
-    reducer: { [api.reducerPath]: api.reducer, selection: selection.reducer },
+    reducer: { [api.reducerPath]: api.reducer, selection: selection.reducer, summaryRequest: summaryRequest.reducer },
     middleware: (getDefault) => getDefault().concat(api.middleware),
   });
   let saved = store.getState().selection.ids;

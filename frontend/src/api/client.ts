@@ -12,6 +12,11 @@ export type FragmentList = Schemas['FragmentList'];
 export type Finding = Schemas['Finding'];
 export type FindingList = Schemas['FindingList'];
 export type Evidence = Schemas['Evidence'];
+export type ChatSession = Schemas['ChatSession'];
+export type ChatMessage = Schemas['ChatMessage'];
+export type ChatMessageList = Schemas['ChatMessageList'];
+export type Fact = Schemas['Fact'];
+export type DemoExample = Schemas['DemoExample'];
 export type FindingQuery = NonNullable<paths['/api/v1/findings']['get']['parameters']['query']>;
 
 export interface Upload { document: OwnedDocument; duplicate: boolean }
@@ -31,10 +36,10 @@ export const api = createApi({
       if (token) headers.set('X-CSRF-Token', token);
     },
   }),
-  tagTypes: ['Quota', 'Documents'],
+  tagTypes: ['Quota', 'Documents', 'Chats', 'Messages', 'Session'],
   endpoints: (build) => ({
     getCapabilities: build.query<Capabilities, void>({ query: () => '/capabilities' }),
-    getSession: build.query<SessionBody, void>({ query: () => '/session' }),
+    getSession: build.query<SessionBody, void>({ query: () => '/session', providesTags: ['Session'] }),
     createSession: build.mutation<SessionBody, string>({
       query: (consent_version) => ({ url: '/session', method: 'POST', body: { consent_version } }),
     }),
@@ -80,7 +85,47 @@ export const api = createApi({
     }),
     deleteDocument: build.mutation<void, string>({
       query: (id) => ({ url: `/personal/documents/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['Documents', 'Quota'],
+      invalidatesTags: ['Documents', 'Quota', 'Chats'],
+    }),
+    getChats: build.query<{ items: ChatSession[] }, void>({
+      query: () => '/personal/chat/sessions',
+      providesTags: ['Chats'],
+    }),
+    createChat: build.mutation<ChatSession, void>({
+      query: () => ({ url: '/personal/chat/sessions', method: 'POST', body: {} }),
+      invalidatesTags: ['Chats'],
+    }),
+    deleteChat: build.mutation<void, string>({
+      query: (id) => ({ url: `/personal/chat/sessions/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Chats'],
+    }),
+    getMessages: build.query<ChatMessageList, string>({
+      query: (id) => `/personal/chat/sessions/${id}/messages?limit=100`,
+      providesTags: ['Messages'],
+    }),
+    sendMessage: build.mutation<unknown, {
+      chatId: string; message: string; consentVersion: string; lastSequence: number;
+      fileIds: string[]; intent: 'question' | 'summarize';
+    }>({
+      query: ({ chatId, message, consentVersion, lastSequence, fileIds, intent }) => ({
+        url: `/personal/chat/sessions/${chatId}/messages`,
+        method: 'POST',
+        body: {
+          message, consent_version: consentVersion, expected_last_sequence: lastSequence,
+          file_ids: fileIds, intent,
+        },
+      }),
+      invalidatesTags: ['Messages', 'Quota'],
+    }),
+    getExamples: build.query<{ items: DemoExample[] }, void>({ query: () => '/demo/examples' }),
+    /** A cited fragment, from the curated files or else the visitor's own. */
+    getCitation: build.query<Evidence, string>({
+      queryFn: async (id, _api, _extra, fetch) => {
+        const curated = await fetch(`/evidence/${id}`);
+        if (!curated.error) return { data: curated.data as Evidence };
+        const own = await fetch(`/personal/evidence/${id}`);
+        return own.error ? { error: own.error } : { data: own.data as Evidence };
+      },
     }),
   }),
 });
@@ -88,7 +133,9 @@ export const api = createApi({
 export const {
   useGetCapabilitiesQuery, useGetSessionQuery, useCreateSessionMutation, useGetQuotaQuery,
   useGetSamplesQuery, useGetOwnDocumentsQuery, useGetFragmentsQuery, useGetFindingsQuery, useGetEvidenceQuery, useRetryDocumentMutation, useUploadDocumentMutation,
-  useIndexDocumentMutation, useDeleteDocumentMutation,
+  useIndexDocumentMutation, useDeleteDocumentMutation, useGetChatsQuery, useCreateChatMutation,
+  useDeleteChatMutation, useGetMessagesQuery, useSendMessageMutation, useGetExamplesQuery,
+  useGetCitationQuery,
 } = api;
 
 /** The server's error message, or a generic one when the request never got an answer. */

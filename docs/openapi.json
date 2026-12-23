@@ -47,6 +47,17 @@
             "title": "Admin Api Enabled",
             "type": "boolean"
           },
+          "cleanup_interval_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Interval Minutes"
+          },
           "consent_notice": {
             "anyOf": [
               {
@@ -214,6 +225,17 @@
             "title": "Public Curated Enabled",
             "type": "boolean"
           },
+          "session_ttl_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Ttl Hours"
+          },
           "visitor_workspaces_enabled": {
             "title": "Visitor Workspaces Enabled",
             "type": "boolean"
@@ -239,9 +261,146 @@
           "daily_uploads_global",
           "daily_ai_jobs_global",
           "max_chat_sessions",
-          "max_turns_per_session"
+          "max_turns_per_session",
+          "session_ttl_hours",
+          "cleanup_interval_minutes"
         ],
         "title": "Capabilities",
+        "type": "object"
+      },
+      "ChatMessage": {
+        "properties": {
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "role",
+          "content",
+          "created_at",
+          "citations",
+          "facts"
+        ],
+        "title": "ChatMessage",
+        "type": "object"
+      },
+      "ChatMessageList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "last_sequence": {
+            "title": "Last Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "last_sequence"
+        ],
+        "title": "ChatMessageList",
+        "type": "object"
+      },
+      "ChatSession": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at"
+        ],
+        "title": "ChatSession",
+        "type": "object"
+      },
+      "ChatSessionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChatSession"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ChatSessionList",
+        "type": "object"
+      },
+      "ChatTurn": {
+        "properties": {
+          "last_sequence": {
+            "title": "Last Sequence",
+            "type": "integer"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ChatMessage"
+          }
+        },
+        "required": [
+          "message",
+          "last_sequence"
+        ],
+        "title": "ChatTurn",
         "type": "object"
       },
       "CuratedDocument": {
@@ -369,6 +528,171 @@
         "title": "CuratedDocumentList",
         "type": "object"
       },
+      "DemoExample": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/DemoFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "fixture": {
+            "$ref": "#/components/schemas/DemoFixture"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "recorded_example": {
+            "$ref": "#/components/schemas/RecordedExample"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "filters",
+          "as_of",
+          "fixture",
+          "facts",
+          "recorded_example"
+        ],
+        "title": "DemoExample",
+        "type": "object"
+      },
+      "DemoExampleList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DemoExample"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "DemoExampleList",
+        "type": "object"
+      },
+      "DemoFact": {
+        "properties": {
+          "days_overdue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Overdue"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "finding_code": {
+            "title": "Finding Code",
+            "type": "string"
+          },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
+          "locator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locator"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_code",
+          "title",
+          "severity",
+          "hostname",
+          "due_on",
+          "days_overdue",
+          "source",
+          "locator"
+        ],
+        "title": "DemoFact",
+        "type": "object"
+      },
+      "DemoFixture": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "title": "DemoFixture",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -481,6 +805,136 @@
           "document_kind"
         ],
         "title": "EvidenceDocument",
+        "type": "object"
+      },
+      "Fact": {
+        "description": "A computed finding or asset row. Fields beyond `type` and `sources` vary.",
+        "properties": {
+          "days_overdue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Overdue"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "finding_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Code"
+          },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
+          "os": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "overdue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "object"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "enum": [
+              "finding",
+              "asset"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "hostname",
+          "sources"
+        ],
+        "title": "Fact",
         "type": "object"
       },
       "Finding": {
@@ -1013,6 +1467,24 @@
         "title": "Quota",
         "type": "object"
       },
+      "RecordedExample": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "RecordedExample",
+        "type": "object"
+      },
       "SessionBody": {
         "properties": {
           "authenticated": {
@@ -1217,9 +1689,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Examples Api V1 Demo Examples Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/DemoExampleList"
                 }
               }
             },
@@ -1897,9 +2367,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Sessions Route Api V1 Personal Chat Sessions Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatSessionList"
                 }
               }
             },
@@ -1935,9 +2403,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Session Route Api V1 Personal Chat Sessions Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatSession"
                 }
               }
             },
@@ -2038,9 +2504,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Messages Route Api V1 Personal Chat Sessions  Session Id  Messages Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatMessageList"
                 }
               }
             },
@@ -2089,9 +2553,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Send Message Route Api V1 Personal Chat Sessions  Session Id  Messages Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ChatTurn"
                 }
               }
             },
