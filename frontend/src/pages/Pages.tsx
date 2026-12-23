@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { errorMessage, useGetCapabilitiesQuery } from '../api/client';
+import { FileViewer } from '../components/FileViewer';
 import { FilesPanel } from '../components/FilesPanel';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 
@@ -11,7 +12,10 @@ export function Workspace() {
     <>
       <h1>Workspace</h1>
       {!caps.live_ai_enabled && <p>Live AI is not configured. Samples and recorded examples still work.</p>}
-      <FilesPanel caps={caps} />
+      <div className="workspace">
+        <FilesPanel caps={caps} />
+        <FileViewer caps={caps} />
+      </div>
     </>
   );
 }

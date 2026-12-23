@@ -11,7 +11,7 @@ from app.errors import ApiError
 from app.ingestion import read_original, upload_document
 from app.models import Document, SourceFragment
 from app.persistence import import_document, retry_document
-from app.schemas import CuratedDocumentList
+from app.schemas import CuratedDocumentList, FragmentList
 from app.security import require_admin
 from app.seed import curated_workspace_id
 from app.settings import Settings
@@ -190,7 +190,7 @@ def get_document(
     return dto(find_document(engine, document_id, admin), admin)
 
 
-@router.get("/documents/{document_id}/fragments")
+@router.get("/documents/{document_id}/fragments", response_model=FragmentList)
 def get_fragments(
     request: Request,
     document_id: UUID,

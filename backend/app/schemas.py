@@ -97,3 +97,16 @@ class CuratedDocument(BaseModel):
 class CuratedDocumentList(BaseModel):
     items: list[CuratedDocument]
     total: int
+
+
+class Fragment(BaseModel):
+    id: str
+    ordinal: int
+    kind: str
+    locator: str
+    content: str
+
+
+class FragmentList(BaseModel):
+    items: list[Fragment]
+    total: int

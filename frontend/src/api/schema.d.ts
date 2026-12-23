@@ -592,6 +592,26 @@ export interface components {
             /** Request Id */
             request_id: string | null;
         };
+        /** Fragment */
+        Fragment: {
+            /** Content */
+            content: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Locator */
+            locator: string;
+            /** Ordinal */
+            ordinal: number;
+        };
+        /** FragmentList */
+        FragmentList: {
+            /** Items */
+            items: components["schemas"]["Fragment"][];
+            /** Total */
+            total: number;
+        };
         /** MessageRequest */
         MessageRequest: {
             /** Consent Version */
@@ -928,9 +948,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FragmentList"];
                 };
             };
             /** @description Default Response */
@@ -1501,9 +1519,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FragmentList"];
                 };
             };
             /** @description Default Response */

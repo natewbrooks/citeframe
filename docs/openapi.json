@@ -428,6 +428,60 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "Fragment": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ordinal",
+          "kind",
+          "locator",
+          "content"
+        ],
+        "title": "Fragment",
+        "type": "object"
+      },
+      "FragmentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Fragment"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "FragmentList",
+        "type": "object"
+      },
       "MessageRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1168,9 +1222,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Fragments Api V1 Documents  Document Id  Fragments Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FragmentList"
                 }
               }
             },
@@ -2015,9 +2067,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Fragments Api V1 Personal Documents  Document Id  Fragments Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FragmentList"
                 }
               }
             },

@@ -1,4 +1,5 @@
 import { useEffect, useState, type DragEvent } from 'react';
+import { Link } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   api,
@@ -20,7 +21,7 @@ import { PrivacyNotice } from './PrivacyNotice';
 
 interface Row { id: string; name: string; status: string; expiresAt?: string | null; selectable: boolean }
 
-function ownStatus(doc: OwnedDocument): string {
+export function ownStatus(doc: OwnedDocument): string {
   if (doc.status === 'ready') {
     return { indexed: 'Ready', indexing: 'Indexing', failed: 'Index failed' }[doc.index_status ?? ''] ?? 'Not indexed';
   }
@@ -58,6 +59,7 @@ function Group({ title, rows, selected, onToggle, onToggleAll, children }: {
               />
               {row.name}
             </label>
+            <Link to={`?file=${row.id}`} aria-label={`Open ${row.name}`}>Open</Link>
             <span> {row.status}</span>
             {row.expiresAt && <span> {timeLeft(row.expiresAt)}</span>}
             {children?.(row)}

@@ -44,8 +44,8 @@ function serve(caps = demo) {
     http.get('*/api/v1/personal/documents', () => HttpResponse.json({ items: own, total: own.length })),
   );
 }
-const open = (store = makeStore()) => render(
-  <MemoryRouter><App store={store} /></MemoryRouter>);
+const open = (path = '/') => render(
+  <MemoryRouter initialEntries={[path]}><App store={makeStore()} /></MemoryRouter>);
 const panel = async (name: string) => within(await screen.findByRole('region', { name }));
 const file = (name = 'notes.txt') => new File(['hello'], name, { type: 'text/plain' });
 
@@ -185,4 +185,93 @@ test('an uncapped server shows no slot count', async () => {
   expect(await screen.findByText('a.pdf')).toBeVisible();
   expect(screen.queryByText(/files used/)).toBeNull();
   expect(screen.queryByText(/Deleted in/)).toBeNull();
+});
+
+const frag = (id: string, ordinal: number) => ({
+  id, ordinal, kind: 'text', locator: `line ${ordinal}`, content: `content ${ordinal}` });
+const serveFragments = (path: string, items: ReturnType<typeof frag>[], size = items.length) =>
+  server.use(http.get(`*/api/v1/${path}/fragments`, ({ request }) => {
+    calls.push(new URL(request.url).search);
+    const offset = Number(new URL(request.url).searchParams.get('offset'));
+    return HttpResponse.json({ items: items.slice(offset, offset + size), total: items.length });
+  }));
+
+test('a sample opens read only with its text and can be the only selection', async () => {
+  serve();
+  serveFragments('documents/s2', [frag('f1', 1), frag('f2', 2)]);
+  open('/?file=s2');
+  const viewer = await screen.findByRole('region', { name: 'File viewer' });
+  expect(await within(viewer).findByText('content 2')).toBeVisible();
+  expect(within(viewer).getByText('Sample file. Read only.')).toBeVisible();
+  expect(within(viewer).queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(within(viewer).queryByRole('link', { name: 'Download' })).toBeNull();
+  await userEvent.click(within(viewer).getByRole('button', { name: 'Ask only about this file' }));
+  expect(await screen.findByText('1 selected files')).toBeVisible();
+});
+
+test('parsed text and the search index are reported separately and the index can be redone', async () => {
+  own = [mine('o1', 'a.pdf', { index_status: 'failed' })];
+  serve();
+  serveFragments('personal/documents/o1', [frag('f1', 1)]);
+  server.use(http.post('*/api/v1/personal/documents/o1/index', () => {
+    own = [mine('o1', 'a.pdf')]; return HttpResponse.json(own[0]);
+  }));
+  open('/?file=o1');
+  const viewer = await screen.findByRole('region', { name: 'File viewer' });
+  expect(await within(viewer).findByText('Text: ready. Search index: failed.')).toBeVisible();
+  expect(within(viewer).getByRole('link', { name: 'Download' }))
+    .toHaveAttribute('href', '/api/v1/personal/documents/o1/download');
+  await userEvent.click(within(viewer).getByRole('button', { name: 'Index again' }));
+  expect(await within(viewer).findByText('Text: ready. Search index: indexed.')).toBeVisible();
+  expect(within(viewer).queryByRole('button', { name: 'Index again' })).toBeNull();
+});
+
+test('a failed file offers retry and shows no text', async () => {
+  own = [mine('o1', 'a.pdf', { status: 'failed', index_status: 'pending' })];
+  serve();
+  server.use(http.post('*/api/v1/personal/documents/o1/retry', () => {
+    own = [mine('o1', 'a.pdf')]; return HttpResponse.json(own[0]);
+  }));
+  serveFragments('personal/documents/o1', [frag('f1', 1)]);
+  open('/?file=o1');
+  const viewer = await screen.findByRole('region', { name: 'File viewer' });
+  expect(await within(viewer).findByText('This file could not be read.')).toBeVisible();
+  expect(calls).toEqual([]);
+  await userEvent.click(within(viewer).getByRole('button', { name: 'Retry' }));
+  expect(await within(viewer).findByText('content 1')).toBeVisible();
+});
+
+test('expired and deleting files show their state without text', async () => {
+  own = [{ id: 'o1', status: 'expired', can_delete: true } as never, { id: 'o2', status: 'deleting', can_delete: true } as never];
+  serve();
+  open('/?file=o1');
+  expect(await screen.findByText('This file is expired.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Ask only about this file' })).toBeDisabled();
+  expect(calls).toEqual([]);
+});
+
+test('a citation location is marked in the text', async () => {
+  serve();
+  serveFragments('documents/s2', [frag('f1', 1), frag('f2', 2)]);
+  open('/?file=s2&fragment=f2');
+  const text = await screen.findByText('content 2');
+  expect(text.closest('[aria-current]')).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByText('content 1').closest('[aria-current]')).toBeNull();
+});
+
+test('long files page through their text', async () => {
+  serve();
+  serveFragments('documents/s2', [frag('f1', 1), frag('f2', 2), frag('f3', 3)], 2);
+  open('/?file=s2');
+  expect(await screen.findByText('Showing 1 to 2 of 3.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(await screen.findByText('content 3')).toBeVisible();
+  expect(screen.getByText('Showing 3 to 3 of 3.')).toBeVisible();
+  expect(calls).toContain('?offset=2');
+});
+
+test('an unknown file says so', async () => {
+  serve();
+  open('/?file=nope');
+  expect(await screen.findByText('That file is not available.')).toBeVisible();
 });

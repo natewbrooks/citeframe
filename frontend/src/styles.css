@@ -30,3 +30,6 @@ footer { padding: var(--space); border-top: 1px solid var(--line); background: v
   nav { display: none; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   nav.open { display: flex; }
 }
+.workspace { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.workspace > * { flex: 1 1 20rem; }
+[aria-current='true'] .evidence { border-color: var(--accent); }
