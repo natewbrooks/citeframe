@@ -185,6 +185,7 @@ DEFAULTS = MappingProxyType(
         "storage_backend": "local",
         "local_storage_path": "/app/originals",
         "fixtures_path": str(Path(__file__).parents[2] / "fixtures"),
+        "static_path": None,
         "storage_timeout_seconds": 15,
         "storage_max_retries": 1,
         "s3_endpoint": None,

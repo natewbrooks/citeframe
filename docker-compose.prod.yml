@@ -1,0 +1,57 @@
+# Self-hosted release stack. Set passwords in `.env` (URL-safe, see docs/deployment.md).
+name: citeframe
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: citeframe:release
+  env_file:
+    - path: .env
+      required: false
+services:
+  database:
+    image: pgvector/pgvector:1.0.0-pg16-bookworm@sha256:074426f828739ebf16d1f67451d784117337662be1b699f255346cfbfbb7f281
+    environment:
+      POSTGRES_USER: citeframe_owner
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?set OWNER_PASSWORD}
+      POSTGRES_DB: citeframe
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?set RUNTIME_PASSWORD}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+      - ./deploy/init-database.sh:/docker-entrypoint-initdb.d/init-database.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U citeframe_owner -d citeframe']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  prepare:
+    <<: *app
+    command: ./prepare.sh
+    environment:
+      DATABASE_URL: postgresql://citeframe_owner:${OWNER_PASSWORD}@database:5432/citeframe
+    volumes:
+      - originals:/opt/app-root/src/originals
+    depends_on:
+      database:
+        condition: service_healthy
+  app:
+    <<: *app
+    environment:
+      PORT: ${PORT:-8000}
+      DATABASE_URL: postgresql://citeframe_runtime:${RUNTIME_PASSWORD}@database:5432/citeframe
+    ports:
+      - '127.0.0.1:${PORT:-8000}:${PORT:-8000}'
+    volumes:
+      - originals:/opt/app-root/src/originals
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/api/v1/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  database_data:
+  originals:
