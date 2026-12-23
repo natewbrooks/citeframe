@@ -131,6 +131,7 @@ def test_pair_cites_a_sample_and_an_own_file_and_survives_refresh(env):
         ).scalar_one()
     assert set(context["file_ids"]) == {str(sample[0]), str(own[0])}
     assert context["intent"] == "question"
+    assert list_sessions(engine, workspace)["items"][0]["title"] == "first"
 
 
 def test_stale_sequence_makes_no_provider_call_and_failure_stores_nothing(env):

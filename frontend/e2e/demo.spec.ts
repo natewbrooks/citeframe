@@ -25,7 +25,7 @@ test('visitor journey: ask about samples, upload two files, third refused, selec
   await expect(page.getByLabel('Upload a file')).toBeDisabled();
 
   await chat.getByRole('button', { name: 'New chat' }).last().click();
-  await expect(chat.getByRole('button', { name: 'New chat' })).toHaveCount(3);
+  await expect(chat.getByRole('button', { name: 'New chat' })).toHaveCount(2);
   await page.getByRole('checkbox', { name: 'notes.txt' }).check();
   await chat.getByRole('button', { name: 'Summarize' }).click();
   await expect(chat.getByRole('article', { name: 'AI answer' })).toHaveCount(1);
@@ -39,7 +39,7 @@ test('visitor journey: ask about samples, upload two files, third refused, selec
   await expect(page.getByRole('region', { name: 'Your files' })).toContainText('report.pdf');
   // The summary chat used the deleted file and went with it. The sample chat stays.
   await expect(page.getByRole('region', { name: 'Chat' }).getByRole('article', { name: 'AI answer' })).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'New chat', pressed: true })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Which findings are overdue?', pressed: true })).toHaveCount(1);
 
   const other = await browser.newContext();
   const stranger = await other.newPage();
@@ -48,6 +48,23 @@ test('visitor journey: ask about samples, upload two files, third refused, selec
   await expect(stranger.getByRole('region', { name: 'Chat' }).getByRole('article')).toHaveCount(0);
   await other.close();
 });
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`pages fit a ${width}x${height} window and show keyboard focus`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const chat = await ask(page, 'Which findings are overdue? '.repeat(8) + 'x'.repeat(80));
+    await page.getByRole('button', { name: 'I understand' }).click();
+    await expect(chat.getByRole('article', { name: 'AI answer' })).toBeVisible();
+    for (const path of ['/', '/findings', '/privacy']) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none');
+  });
+}
 
 test('two browsers cannot see each other files', async ({ browser, page }) => {
   await page.goto('/');

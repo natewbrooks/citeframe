@@ -115,7 +115,7 @@ export const api = createApi({
           file_ids: fileIds, intent,
         },
       }),
-      invalidatesTags: ['Messages', 'Quota'],
+      invalidatesTags: ['Messages', 'Quota', 'Chats'],
     }),
     getExamples: build.query<{ items: DemoExample[] }, void>({ query: () => '/demo/examples' }),
     /** A cited fragment, from the curated files or else the visitor's own. */
